@@ -610,8 +610,13 @@ async function loadCarrierBrandLogo(carrierUserId){
  carrierLogoPath=branding.logo_path;carrierLogoPosition=branding.logo_position||{zoom:1,x:50,y:50};
  const {data:link,error:linkError}=await supabase.storage.from('carrier-documents').createSignedUrl(branding.logo_path,3600);
  if(linkError){notice('Company logo could not be opened. '+linkError.message,'error');return null}
- if(hero){hero.style.setProperty('--carrier-logo-url','url("'+link.signedUrl.replace(/"/g,'\\"')+'")');hero.classList.add('has-carrier-logo')}
+ carrierLogoUrl=link.signedUrl;
+ const zoom=Number(carrierLogoPosition.zoom)||1,x=Number(carrierLogoPosition.x??50),y=Number(carrierLogoPosition.y??50);
+ if(hero){hero.style.setProperty('--carrier-logo-url','url("'+link.signedUrl.replace(/"/g,'\\"')+'")');hero.style.setProperty('--carrier-logo-size',(zoom*100)+'% auto');hero.style.setProperty('--carrier-logo-position',x+'% '+y+'%');hero.classList.add('has-carrier-logo')}
  if(preview){preview.src=link.signedUrl;preview.hidden=false;if(empty)empty.hidden=true;if(remove)remove.hidden=false}
+ const edit=$('carrier-logo-placement-edit'),editor=$('carrier-logo-placement-editor'),placementPreview=$('carrier-logo-placement-preview');
+ if(edit)edit.hidden=false;if(editor)editor.hidden=true;
+ if(placementPreview){placementPreview.style.backgroundImage='url("'+link.signedUrl.replace(/"/g,'\\"')+'")';placementPreview.style.backgroundSize=(zoom*100)+'% auto';placementPreview.style.backgroundPosition=x+'% '+y+'%'}
  return branding.logo_path;
 }
 
