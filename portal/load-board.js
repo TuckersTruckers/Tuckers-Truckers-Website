@@ -48,7 +48,7 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
   const loadPage = $('section','load-detail-page'); loadPage.hidden=true;
   root.append(formCard,list,loadPage);
   let sortState={key:'pickup',direction:'desc'};
-  function openLoadPage(load,p,d,fin,detailPanel){
+  function openLoadPage(load,p,d,fin,detailPanel,accessorialEntries=[]){
     const back=button('← Back to Load Board','button',()=>{loadPage.hidden=true;list.hidden=false;tools.hidden=false;header.hidden=false;notice.hidden=false;});
     const broker=$('section','load-page-broker-card');
     broker.append($('small','','BROKER / BROKERAGE'),$('h2','',load.broker_name||'Broker not entered'));
@@ -67,7 +67,8 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
     const base=fin?.carrier_pay;
     const rpm=base!=null&&Number(load.miles)>0?Number(base)/Number(load.miles):null;
     const payGrid=$('div','load-page-pay-grid');
-    [['Base carrier pay',money(base)],['Base RPM',rpm==null?'—':money(rpm)]].forEach(([k,v])=>{const x=$('div');x.append($('small','',k),$('strong','',v));payGrid.append(x)});
+    const accessorialTotal=accessorialEntries.reduce((sum,item)=>sum+Number(item.amount||0),0);
+    [['Base carrier pay',money(base)],['Base RPM',rpm==null?'—':money(rpm)],['Accessorial payments',money(accessorialTotal)],['Total carrier pay',money((base==null?0:Number(base))+accessorialTotal)]].forEach(([k,v])=>{const x=$('div');x.append($('small','',k),$('strong','',v));payGrid.append(x)});
     finance.append(payGrid);
     const route=$('section','load-page-route-card');route.append($('h3','','Planned route'));
     const origin=[p?.address_line_1,p?.city,p?.state,p?.postal_code].filter(Boolean).join(', ');
@@ -76,6 +77,7 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
     else route.append($('p','','Add complete pickup and delivery addresses to view the route.'));
     const heading=$('div','load-page-heading');heading.append(back,$('span','load-status load-status-'+load.status,statusText(load.status)));
     loadPage.replaceChildren(heading,broker,lane,finance,route);
+    const accessorialBox=detailPanel.querySelector('.load-accessorials');if(accessorialBox)finance.append(accessorialBox);
     detailPanel.hidden=false;detailPanel.classList.add('load-page-existing-details');loadPage.append(detailPanel);
     header.hidden=true;notice.hidden=true;tools.hidden=true;formCard.hidden=true;list.hidden=true;loadPage.hidden=false;
     window.scrollTo({top:0,behavior:'instant'});
@@ -280,8 +282,6 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
       if(!fixedCarrierId && canManage)metaValues[0][1]=carrierName(load.carrier_user_id);
       metaValues.forEach(([k,v])=>{const x=$('div');x.append($('small','',k),$('strong','',v));meta.append(x)});
       if(!isDriver && fin){const x=$('div');x.append($('small','','Gross carrier pay'),$('strong','',money(fin.carrier_pay)));meta.append(x);const calculatedRpm=(load.miles>0&&fin.carrier_pay!=null)?'$'+(Number(fin.carrier_pay)/Number(load.miles)).toFixed(2):(fin.source_rpm!=null?'$'+Number(fin.source_rpm).toFixed(2):'—');const rpm=$('div');rpm.append($('small','','Carrier RPM'),$('strong','',calculatedRpm));meta.append(rpm)}
-      const actions=$('div','load-card-actions');
-      const detail=button('View details','button',()=>detailPanel.hidden=!detailPanel.hidden);
       const detailPanel=$('div','load-detail-panel');detailPanel.hidden=true;
       detailPanel.append($('h3','','Load details'));
       const info=$('div','load-detail-grid');
@@ -324,14 +324,14 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
         upload.addEventListener('submit',async e=>{e.preventDefault();if(!file.files[0])return;upBtn.disabled=true;try{const f=file.files[0];if(!['application/pdf','image/jpeg','image/png'].includes(f.type)||f.size>52428800)throw new Error('Use a PDF, JPG, or PNG under 50 MB.');const path=load.id+'/'+crypto.randomUUID()+'-'+f.name.replace(/[^a-zA-Z0-9._-]+/g,'-');const {error:u}=await supabase.storage.from('load-documents').upload(path,f,{contentType:f.type,upsert:false});if(u)throw u;const {error:ins}=await supabase.from('dispatch_load_documents').insert({load_id:load.id,document_type:type.value,file_name:f.name,file_path:path,content_type:f.type,uploaded_by:user.id});if(ins){await supabase.storage.from('load-documents').remove([path]);throw ins}say('Document uploaded.');await refresh()}catch(e){say(e.message,true)}finally{upBtn.disabled=false}});
         detailPanel.append(upload);
       }
-      actions.append(detail);card.append(top,route,meta,actions,detailPanel);
+      card.append(top,route,meta,detailPanel);
       if(tableMode){
         const row=$('tr','load-board-table-row');
         const driverLabel=isDriver?'You':(driverAccountNames.get(load.driver_user_id)||driverNames.get(load.driver_id)||'Unassigned');
         const rpmValue=(!isDriver&&fin&&load.miles>0&&fin.carrier_pay!=null)?'$'+(Number(fin.carrier_pay)/Number(load.miles)).toFixed(2):(!isDriver&&fin&&fin.source_rpm!=null?'$'+Number(fin.source_rpm).toFixed(2):'—');
         const cells=[p?.appointment_date||(p?.appointment_start?String(p.appointment_start).slice(0,10):'—'),d?.appointment_date||(d?.appointment_start?String(d.appointment_start).slice(0,10):'—'),load.po_number||load.broker_load_number||'Load '+load.id.slice(0,8),[p?.city,p?.state].filter(Boolean).join(', ')||'—',[d?.city,d?.state].filter(Boolean).join(', ')||'—',load.broker_name||'—',driverLabel,safe(load.miles),safe(load.deadhead_miles),isDriver?'—':money(fin?.carrier_pay),isDriver?'—':rpmValue,statusText(load.status)];
-        cells.forEach((value,index)=>row.append($('td',index===0?'load-board-table-po':'',value)));
-        row.addEventListener('click',()=>openLoadPage(load,p,d,fin,detailPanel));row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label','Open load '+(load.po_number||load.id));row.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openLoadPage(load,p,d,fin,detailPanel)}});tableBody.append(row);
+        cells.forEach((value,index)=>row.append($('td',index===2?'load-board-table-po':'',value)));
+        row.addEventListener('click',()=>openLoadPage(load,p,d,fin,detailPanel,accessorialById.get(load.id)||[]));row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label','Open load '+(load.po_number||load.id));row.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openLoadPage(load,p,d,fin,detailPanel,accessorialById.get(load.id)||[])}});tableBody.append(row);
       } else {card.addEventListener('click',e=>{if(e.target.closest('button,a,input,select'))return;openLoadPage(load,p,d,fin,detailPanel)});card.style.cursor='pointer';list.append(card)}
     }
   }
