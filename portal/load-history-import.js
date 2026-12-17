@@ -33,9 +33,12 @@ const statusValue = (value, row) => {
   if(['pending','awaiting ratecon','awaiting confirmation','draft'].includes(s))return 'pending';
   if(['booked','book'].includes(s))return 'booked';
   if(s==='accessorial'){
-    if(type==='tonu' && /cancel|canceled|cancelled|cancled/.test(note))return 'canceled';
-    if(/load cancel|load canceled|load cancelled|load cancled|canceled load|cancelled load/.test(note))return 'canceled';
-    return null;
+    // In the legacy workbook, column X "Accessorial" means the load
+    // remained in the weekly history. Column AB identifies the charge.
+    // TONU is the only canceled-load indicator; its separate payment
+    // remains imported from the second Pay column (AC).
+    if(type==='tonu')return 'canceled';
+    return 'delivered';
   }
   return 'pending';
 };
