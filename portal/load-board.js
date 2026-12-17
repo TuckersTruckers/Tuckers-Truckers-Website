@@ -30,7 +30,7 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
   const viewSelect = $('select','load-board-view');
   [['table','Table'],['compact','Compact list'],['cards','Cards']].forEach(([v,t])=>viewSelect.append(new Option(t,v)));
   viewSelect.setAttribute('aria-label','Load display view');
-  try { viewSelect.value = ['table','compact','cards'].includes(localStorage.getItem('tt-load-board-view')) ? localStorage.getItem('tt-load-board-view') : 'table'; } catch (_) { viewSelect.value='table'; }
+  try { const savedView=localStorage.getItem('tt-load-board-view'); viewSelect.value=['table','compact','cards'].includes(savedView)?savedView:'table'; } catch (_) { viewSelect.value='table'; }
   tools.append(search,filter,viewSelect);
   if(canManage){
     const headerActions=$('div','load-board-header-actions');
@@ -220,13 +220,11 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
     });
     list.replaceChildren();
     const tableMode=viewSelect.value==='table';
+    let tableBody=null;
     if(tableMode){
-      const wrap=$('div','load-board-table-wrap');
-      const table=$('table','load-board-table');
-      const thead=$('thead'),headRow=$('tr');
+      const wrap=$('div','load-board-table-wrap'),table=$('table','load-board-table'),thead=$('thead'),headRow=$('tr');
       ['PO / Load','Pickup','Delivery','Broker','Driver','Miles','Deadhead','Gross pay','RPM','Status',''].forEach(label=>headRow.append($('th','',label)));
-      thead.append(headRow);table.append(thead);const tbody=$('tbody');table.append(tbody);wrap.append(table);list.append(wrap);
-      list._tableBody=tbody;
+      thead.append(headRow);table.append(thead);tableBody=$('tbody');table.append(tableBody);wrap.append(table);list.append(wrap);
     }
     if(!shown.length){list.append($('div','load-board-empty','No loads match this view yet. Use Build Load to create the first record.'));return}
     for(const load of shown){
@@ -294,35 +292,19 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
       if(tableMode){
         const row=$('tr','load-board-table-row');
         const driverLabel=isDriver?'You':(driverAccountNames.get(load.driver_user_id)||driverNames.get(load.driver_id)||'Unassigned');
-        const rpmValue=(!isDriver&&fin&&load.miles>0&&fin.carrier_pay!=null)?'
-    }
-  }
-  search.addEventListener('input',()=>refresh());filter.addEventListener('change',()=>refresh());
-  viewSelect.addEventListener('change',()=>{try{localStorage.setItem('tt-load-board-view',viewSelect.value)}catch(_){};refresh()});
-  window.addEventListener('tt-loads-updated',refresh);
-  await refresh();
-}
-
-+(Number(fin.carrier_pay)/Number(load.miles)).toFixed(2):(!isDriver&&fin&&fin.source_rpm!=null?'
-    }
-  }
-  search.addEventListener('input',()=>refresh());filter.addEventListener('change',()=>refresh());
-  window.addEventListener('tt-loads-updated',refresh);
-  await refresh();
-}
-
-+Number(fin.source_rpm).toFixed(2):'—');
+        const rpmValue=(!isDriver&&fin&&load.miles>0&&fin.carrier_pay!=null)?'$'+(Number(fin.carrier_pay)/Number(load.miles)).toFixed(2):(!isDriver&&fin&&fin.source_rpm!=null?'$'+Number(fin.source_rpm).toFixed(2):'—');
         const cells=[load.po_number||load.broker_load_number||'Load '+load.id.slice(0,8),[p?.city,p?.state].filter(Boolean).join(', ')||'—',[d?.city,d?.state].filter(Boolean).join(', ')||'—',load.broker_name||'—',driverLabel,safe(load.miles),safe(load.deadhead_miles),isDriver?'—':money(fin?.carrier_pay),isDriver?'—':rpmValue,statusText(load.status)];
-        cells.forEach((value,index)=>{const td=$('td',index===0?'load-board-table-po':'',value);row.append(td)});
+        cells.forEach((value,index)=>row.append($('td',index===0?'load-board-table-po':'',value)));
         const actionCell=$('td','load-board-table-action');
-        const openDetails=button('Details','button',()=>{detailPanel.hidden=!detailPanel.hidden;detailRow.hidden=detailPanel.hidden;});
-        actionCell.append(openDetails);row.append(actionCell);list._tableBody.append(row);
         const detailRow=$('tr','load-board-table-detail-row');detailRow.hidden=true;
-        const detailCell=$('td');detailCell.colSpan=11;detailCell.append(detailPanel);detailRow.append(detailCell);list._tableBody.append(detailRow);
+        const openDetails=button('Details','button',()=>{detailPanel.hidden=!detailPanel.hidden;detailRow.hidden=detailPanel.hidden;});
+        actionCell.append(openDetails);row.append(actionCell);tableBody.append(row);
+        const detailCell=$('td');detailCell.colSpan=11;detailCell.append(detailPanel);detailRow.append(detailCell);tableBody.append(detailRow);
       } else {list.append(card)}
     }
   }
   search.addEventListener('input',()=>refresh());filter.addEventListener('change',()=>refresh());
+  viewSelect.addEventListener('change',()=>{try{localStorage.setItem('tt-load-board-view',viewSelect.value)}catch(_){};refresh()});
   window.addEventListener('tt-loads-updated',refresh);
   await refresh();
 }
