@@ -45,7 +45,15 @@
 .hero:before{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
 .hero>div,.hero>a{position:relative;z-index:1}
 .hero .eyebrow{color:#d85a62}
-.hero .button.primary{background:#97343a;border-color:#97343a}.hero-brand-logo{display:block;position:absolute;z-index:2;right:34px;top:50%;transform:translateY(-50%);width:clamp(130px,21%,250px);height:145px;object-fit:contain;filter:drop-shadow(0 4px 12px rgba(0,0,0,.28))}.hero.has-carrier-logo:before{background-image:none}.hero.has-carrier-logo>div{max-width:68%}
+.hero .button.primary{background:#97343a;border-color:#97343a}
+/* Carrier branding is a background layer, not a floating image; keep banner actions above it. */
+.hero:before{z-index:0}
+.hero:after{z-index:1}
+.hero>div,.hero>a{position:relative;z-index:2}
+.hero-brand-logo{display:none!important}
+.hero.has-carrier-logo:before{inset:0 0 0 34%;background-image:var(--carrier-logo-url);background-size:cover;background-position:center;background-repeat:no-repeat;filter:none}
+.hero.has-carrier-logo>div{max-width:68%}
+@media(max-width:680px){.hero.has-carrier-logo:before{inset:0 0 0 28%}.hero.has-carrier-logo>div{max-width:62%}}
 .overview-heading{margin-top:30px}
 #metrics{gap:16px}
 .metric-card{min-height:145px;padding:20px 21px 18px;border-radius:11px}
@@ -577,14 +585,15 @@ function row(title,detail,badge,action,actionText){const el=document.createEleme
 
 async function loadCarrierBrandLogo(carrierUserId){
  const hero=document.querySelector('.hero'),img=$('carrier-brand-logo'),preview=$('carrier-company-logo-preview'),empty=$('carrier-company-logo-empty'),remove=$('carrier-company-logo-remove');
- if(hero&&img){hero.classList.remove('has-carrier-logo');img.hidden=true;img.removeAttribute('src')}
+ if(hero){hero.classList.remove('has-carrier-logo');hero.style.removeProperty('--carrier-logo-url')}
+ if(img){img.hidden=true;img.removeAttribute('src')}
  if(preview){preview.hidden=true;preview.removeAttribute('src');if(empty)empty.hidden=false;if(remove)remove.hidden=true}
  const {data:branding,error}=await supabase.from('carrier_branding').select('logo_path').eq('user_id',carrierUserId).maybeSingle();
  if(error){notice('Company logo could not be loaded. '+error.message,'error');return null}
  if(!branding?.logo_path)return null;
  const {data:link,error:linkError}=await supabase.storage.from('carrier-documents').createSignedUrl(branding.logo_path,3600);
  if(linkError){notice('Company logo could not be opened. '+linkError.message,'error');return null}
- if(hero&&img){img.onerror=()=>{img.hidden=true;hero.classList.remove('has-carrier-logo')};img.onload=()=>{img.hidden=false;hero.classList.add('has-carrier-logo')};img.src=link.signedUrl}
+ if(hero){hero.style.setProperty('--carrier-logo-url','url("'+link.signedUrl.replace(/"/g,'\\"')+'")');hero.classList.add('has-carrier-logo')}
  if(preview){preview.src=link.signedUrl;preview.hidden=false;if(empty)empty.hidden=true;if(remove)remove.hidden=false}
  return branding.logo_path;
 }
