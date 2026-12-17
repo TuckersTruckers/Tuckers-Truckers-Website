@@ -332,7 +332,7 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
         const cells=[p?.appointment_date||(p?.appointment_start?String(p.appointment_start).slice(0,10):'—'),d?.appointment_date||(d?.appointment_start?String(d.appointment_start).slice(0,10):'—'),load.po_number||load.broker_load_number||'Load '+load.id.slice(0,8),[p?.city,p?.state].filter(Boolean).join(', ')||'—',[d?.city,d?.state].filter(Boolean).join(', ')||'—',load.broker_name||'—',driverLabel,safe(load.miles),safe(load.deadhead_miles),isDriver?'—':money(fin?.carrier_pay),isDriver?'—':rpmValue,statusText(load.status)];
         cells.forEach((value,index)=>row.append($('td',index===2?'load-board-table-po':'',value)));
         row.addEventListener('click',()=>openLoadPage(load,p,d,fin,detailPanel,accessorialById.get(load.id)||[]));row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label','Open load '+(load.po_number||load.id));row.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openLoadPage(load,p,d,fin,detailPanel,accessorialById.get(load.id)||[])}});tableBody.append(row);
-      } else {card.addEventListener('click',e=>{if(e.target.closest('button,a,input,select'))return;openLoadPage(load,p,d,fin,detailPanel)});card.style.cursor='pointer';list.append(card)}
+      } else {card.addEventListener('click',e=>{if(e.target.closest('button,a,input,select'))return;openLoadPage(load,p,d,fin,detailPanel,accessorialById.get(load.id)||[])});card.style.cursor='pointer';list.append(card)}
     }
   }
   search.addEventListener('input',()=>refresh());filter.addEventListener('change',()=>refresh());
