@@ -418,6 +418,12 @@
       if (isAdmin === true) { window.location.replace('dashboard.html'); return; }
       const { data: roleRow } = await supabase.from('portal_user_roles').select('role').eq('user_id', user.id).maybeSingle();
       if (['carrier','carrier_admin'].includes(roleRow?.role)) {
+        const { data: profile } = await supabase.from('carrier_profiles').select('onboarding_mode,admin_setup_complete').eq('user_id', user.id).maybeSingle();
+        const adminAssisted = profile?.onboarding_mode === 'admin_assisted' || profile?.admin_setup_complete === true;
+        if (adminAssisted) {
+          window.location.replace('dashboard.html');
+          return;
+        }
         const { data: onboarding } = await supabase.from('carrier_onboarding').select('review_status').eq('user_id', user.id).maybeSingle();
         window.location.href = onboarding?.review_status === 'approved' ? 'dashboard.html' : 'carrier-onboarding.html';
         return;
