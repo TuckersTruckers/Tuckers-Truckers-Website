@@ -17,8 +17,9 @@ export async function initFinanceWorkspaces({supabase,user,role}) {
   (a.data||[]).filter(x=>['received','paid'].includes(x.payment_status)).forEach(x=>{if(!am.has(x.load_id))am.set(x.load_id,[]);am.get(x.load_id).push(x)});
   return loads.map(l=>{const ss=sm.get(l.id)||[],p=ss.find(x=>x.stop_type==='pickup'),d=ss.filter(x=>x.stop_type==='delivery').at(-1),fin=fm.get(l.id)||{},base=Number(fin.carrier_pay)||0,access=(am.get(l.id)||[]).reduce((n,x)=>n+(Number(x.amount)||0),0),miles=Number(l.miles)||0,rpm=miles?base/miles:0,market=Number(fin.market_rpm)||0;return {...l,pickup:p,delivery:d,base,access,total:base+access,miles,rpm,variance:market?rpm-market:null}});
  }
- function weekStart(v){const d=new Date(v+'T00:00:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return d.toISOString().slice(0,10)}
- function plusDays(v,n){const d=new Date(v+'T00:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
+ function localDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+ function weekStart(v){const d=new Date(v+'T00:00:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return localDate(d)}
+ function plusDays(v,n){const d=new Date(v+'T00:00:00');d.setDate(d.getDate()+n);return localDate(d)}
  function table(headers,rows){const wrap=el('div','load-board-table-wrap'),t=el('table','load-board-table'),head=el('thead'),tr=el('tr');headers.forEach(x=>cell(tr,x,true));head.append(tr);t.append(head);const body=el('tbody');rows.forEach(row=>{const r=el('tr');row.forEach(x=>cell(r,x));body.append(r)});t.append(body);wrap.append(t);return wrap}
  function finance(rows){
   const root=$('finance-workspace-root');if(!root)return;root.replaceChildren();
