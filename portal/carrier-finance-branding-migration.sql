@@ -68,17 +68,22 @@ alter table public.dispatch_invoices enable row level security;
 alter table public.dispatch_invoice_lines enable row level security;
 grant select, insert on public.dispatch_invoices to authenticated;
 grant select, insert on public.dispatch_invoice_lines to authenticated;
+grant usage, select on sequence public.dispatch_invoices_id_seq to authenticated;
+grant usage, select on sequence public.dispatch_invoice_lines_id_seq to authenticated;
 
+drop policy if exists "Read authorized dispatch invoices" on public.dispatch_invoices;
 drop policy if exists "Read authorized dispatch invoices" on public.dispatch_invoices;
 create policy "Read authorized dispatch invoices"
 on public.dispatch_invoices for select to authenticated
 using (auth.uid() = carrier_user_id or (select is_portal_admin()) or private.is_dispatcher_assigned_to_carrier(carrier_user_id));
 
 drop policy if exists "Assigned dispatcher creates invoices" on public.dispatch_invoices;
+drop policy if exists "Assigned dispatcher creates invoices" on public.dispatch_invoices;
 create policy "Assigned dispatcher creates invoices"
 on public.dispatch_invoices for insert to authenticated
 with check ((select is_portal_admin()) or private.is_dispatcher_assigned_to_carrier(carrier_user_id));
 
+drop policy if exists "Read authorized invoice lines" on public.dispatch_invoice_lines;
 drop policy if exists "Read authorized invoice lines" on public.dispatch_invoice_lines;
 create policy "Read authorized invoice lines"
 on public.dispatch_invoice_lines for select to authenticated
@@ -88,6 +93,7 @@ using (exists (
     and (auth.uid() = i.carrier_user_id or (select is_portal_admin()) or private.is_dispatcher_assigned_to_carrier(i.carrier_user_id))
 ));
 
+drop policy if exists "Assigned dispatcher creates invoice lines" on public.dispatch_invoice_lines;
 drop policy if exists "Assigned dispatcher creates invoice lines" on public.dispatch_invoice_lines;
 create policy "Assigned dispatcher creates invoice lines"
 on public.dispatch_invoice_lines for insert to authenticated
