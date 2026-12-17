@@ -45,7 +45,41 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
   const formCard = $('section','load-board-form card'); formCard.hidden=true;
   let importCard=null;
   const list = $('div','load-board-list');
-  root.append(formCard,list);
+  const loadPage = $('section','load-detail-page'); loadPage.hidden=true;
+  root.append(formCard,list,loadPage);
+  let sortState={key:'pickup',direction:'desc'};
+  function openLoadPage(load,p,d,fin,detailPanel){
+    const back=button('← Back to Load Board','button',()=>{loadPage.hidden=true;list.hidden=false;tools.hidden=false;header.hidden=false;notice.hidden=false;});
+    const broker=$('section','load-page-broker-card');
+    broker.append($('small','','BROKER / BROKERAGE'),$('h2','',load.broker_name||'Broker not entered'));
+    broker.append($('p','',load.broker_contact_name||'Booking contact not entered'));
+    const contactLinks=$('div','load-page-contact-links');
+    if(load.broker_phone){const a=$('a','',load.broker_phone);a.href='tel:'+load.broker_phone;contactLinks.append(a)}
+    if(load.broker_email){const a=$('a','',load.broker_email);a.href='mailto:'+load.broker_email;contactLinks.append(a)}
+    broker.append(contactLinks);
+    const lane=$('section','load-page-lane');
+    lane.append($('h1','',([p?.city,p?.state].filter(Boolean).join(', ')||'Pickup not entered')+' → '+([d?.city,d?.state].filter(Boolean).join(', ')||'Delivery not entered')));
+    const metrics=$('div','load-page-metrics');
+    [['Loaded miles',safe(load.miles)],['Deadhead miles',safe(load.deadhead_miles)],['Weight',load.weight_lbs?Number(load.weight_lbs).toLocaleString()+' lbs':'—']].forEach(([k,v])=>{const x=$('div');x.append($('small','',k),$('strong','',v));metrics.append(x)});
+    lane.append(metrics);
+    const finance=$('section','load-page-financial-card');
+    finance.append($('h3','','Load Pay & Accessorials'));
+    const base=fin?.carrier_pay;
+    const rpm=base!=null&&Number(load.miles)>0?Number(base)/Number(load.miles):null;
+    const payGrid=$('div','load-page-pay-grid');
+    [['Base carrier pay',money(base)],['Base RPM',rpm==null?'—':money(rpm)]].forEach(([k,v])=>{const x=$('div');x.append($('small','',k),$('strong','',v));payGrid.append(x)});
+    finance.append(payGrid);
+    const route=$('section','load-page-route-card');route.append($('h3','','Planned route'));
+    const origin=[p?.address_line_1,p?.city,p?.state,p?.postal_code].filter(Boolean).join(', ');
+    const destination=[d?.address_line_1,d?.city,d?.state,d?.postal_code].filter(Boolean).join(', ');
+    if(origin&&destination){const map=$('a','button primary','Open route in Google Maps');map.href='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(destination)+'&travelmode=driving';map.target='_blank';map.rel='noopener';route.append(map);route.append($('p','','Route preview integration will be added with the mapping provider.'))}
+    else route.append($('p','','Add complete pickup and delivery addresses to view the route.'));
+    const heading=$('div','load-page-heading');heading.append(back,$('span','load-status load-status-'+load.status,statusText(load.status)));
+    loadPage.replaceChildren(heading,broker,lane,finance,route);
+    detailPanel.hidden=false;detailPanel.classList.add('load-page-existing-details');loadPage.append(detailPanel);
+    header.hidden=true;notice.hidden=true;tools.hidden=true;formCard.hidden=true;list.hidden=true;loadPage.hidden=false;
+    window.scrollTo({top:0,behavior:'instant'});
+  }
 
   const carriers = fixedCarrierId ? [] : (canManage ? await loadCarriers() : []);
   async function loadCarriers(){
@@ -212,18 +246,20 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
     const docById=new Map();documents.forEach(d=>{if(!docById.has(d.load_id))docById.set(d.load_id,[]);docById.get(d.load_id).push(d)});
     const accessorialById=new Map();accessorials.forEach(a=>{if(!accessorialById.has(a.load_id))accessorialById.set(a.load_id,[]);accessorialById.get(a.load_id).push(a)});
     const term=search.value.trim().toLowerCase(),state=filter.value;
-    const shown=(loads||[]).filter(l=>{
+    let shown=(loads||[]).filter(l=>{
       if(state&&l.status!==state)return false;
       const ss=stopById.get(l.id)||[];
       const hay=[l.po_number,l.broker_load_number,l.broker_name,...ss.flatMap(s=>[s.city,s.state,s.facility_name])].filter(Boolean).join(' ').toLowerCase();
       return !term||hay.includes(term);
     });
+    const stopDate=(load,type)=>{const st=(stopById.get(load.id)||[]).find(x=>x.stop_type===type);return st?.appointment_date||(st?.appointment_start?String(st.appointment_start).slice(0,10):'')};
+    shown.sort((a,b)=>{const av=sortState.key==='pickup'?stopDate(a,'pickup'):stopDate(a,'delivery');const bv=sortState.key==='pickup'?stopDate(b,'pickup'):stopDate(b,'delivery');return (av||'').localeCompare(bv||'')*(sortState.direction==='asc'?1:-1)});
     list.replaceChildren();
     const tableMode=viewSelect.value==='table';
     let tableBody=null;
     if(tableMode){
       const wrap=$('div','load-board-table-wrap'),table=$('table','load-board-table'),thead=$('thead'),headRow=$('tr');
-      ['PO / Load','Pickup','Delivery','Broker','Driver','Miles','Deadhead','Gross pay','RPM','Status',''].forEach(label=>headRow.append($('th','',label)));
+      [['Pickup date','pickup'],['Delivery date','delivery'],['PO / Load','po'],['Pickup','pickupCity'],['Delivery','deliveryCity'],['Broker','broker'],['Driver','driver'],['Miles','miles'],['Deadhead','deadhead'],['Gross pay','pay'],['RPM','rpm'],['Status','status']].forEach(([label,key])=>{const th=$('th','load-board-sort-header',label+(sortState.key===key?(sortState.direction==='asc'?' ↑':' ↓'):''));if(key==='pickup'||key==='delivery')th.addEventListener('click',()=>{sortState={key,direction:sortState.key===key&&sortState.direction==='asc'?'desc':'asc'};refresh()});headRow.append(th)});
       thead.append(headRow);table.append(thead);tableBody=$('tbody');table.append(tableBody);wrap.append(table);list.append(wrap);
     }
     if(!shown.length){list.append($('div','load-board-empty','No loads match this view yet. Use Build Load to create the first record.'));return}
@@ -293,14 +329,10 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
         const row=$('tr','load-board-table-row');
         const driverLabel=isDriver?'You':(driverAccountNames.get(load.driver_user_id)||driverNames.get(load.driver_id)||'Unassigned');
         const rpmValue=(!isDriver&&fin&&load.miles>0&&fin.carrier_pay!=null)?'$'+(Number(fin.carrier_pay)/Number(load.miles)).toFixed(2):(!isDriver&&fin&&fin.source_rpm!=null?'$'+Number(fin.source_rpm).toFixed(2):'—');
-        const cells=[load.po_number||load.broker_load_number||'Load '+load.id.slice(0,8),[p?.city,p?.state].filter(Boolean).join(', ')||'—',[d?.city,d?.state].filter(Boolean).join(', ')||'—',load.broker_name||'—',driverLabel,safe(load.miles),safe(load.deadhead_miles),isDriver?'—':money(fin?.carrier_pay),isDriver?'—':rpmValue,statusText(load.status)];
+        const cells=[p?.appointment_date||(p?.appointment_start?String(p.appointment_start).slice(0,10):'—'),d?.appointment_date||(d?.appointment_start?String(d.appointment_start).slice(0,10):'—'),load.po_number||load.broker_load_number||'Load '+load.id.slice(0,8),[p?.city,p?.state].filter(Boolean).join(', ')||'—',[d?.city,d?.state].filter(Boolean).join(', ')||'—',load.broker_name||'—',driverLabel,safe(load.miles),safe(load.deadhead_miles),isDriver?'—':money(fin?.carrier_pay),isDriver?'—':rpmValue,statusText(load.status)];
         cells.forEach((value,index)=>row.append($('td',index===0?'load-board-table-po':'',value)));
-        const actionCell=$('td','load-board-table-action');
-        const detailRow=$('tr','load-board-table-detail-row');detailRow.hidden=true;
-        const openDetails=button('Details','button',()=>{detailPanel.hidden=!detailPanel.hidden;detailRow.hidden=detailPanel.hidden;});
-        actionCell.append(openDetails);row.append(actionCell);tableBody.append(row);
-        const detailCell=$('td');detailCell.colSpan=11;detailCell.append(detailPanel);detailRow.append(detailCell);tableBody.append(detailRow);
-      } else {list.append(card)}
+        row.addEventListener('click',()=>openLoadPage(load,p,d,fin,detailPanel));row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label','Open load '+(load.po_number||load.id));row.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openLoadPage(load,p,d,fin,detailPanel)}});tableBody.append(row);
+      } else {card.addEventListener('click',e=>{if(e.target.closest('button,a,input,select'))return;openLoadPage(load,p,d,fin,detailPanel)});card.style.cursor='pointer';list.append(card)}
     }
   }
   search.addEventListener('input',()=>refresh());filter.addEventListener('change',()=>refresh());
