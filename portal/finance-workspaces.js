@@ -36,10 +36,10 @@ export async function initFinanceWorkspaces({supabase,user,role}) {
   let q=supabase.from('dispatch_invoices').select('*').order('generated_at',{ascending:false});if(isCarrier)q=q.eq('carrier_user_id',user.id);
   const {data,error}=await q;if(error){errorBox(root,'Invoices could not be loaded: '+error.message);return}root.replaceChildren();
   if(!data?.length){root.append(el('div','empty','No dispatch invoices have been generated yet.'));return}
-  for(const inv of data){const d=el('details','card finance-week'),s=el('summary','finance-week-summary');s.append(el('strong','','Invoice #'+inv.invoice_number),el('span','',dateText(inv.week_start)+' – '+dateText(inv.week_end)),el('span','',money(inv.dispatch_fee_total)+' due'));d.append(s);
+  for(const inv of data){const d=el('details','card finance-week'),s=el('summary','finance-week-summary');s.append(el('strong','','Invoice #'+inv.invoice_number),el('span','',dateText(inv.week_start)+' – '+dateText(inv.week_end)),el('span','',money(inv.total_fee)+' due'));d.append(s);
    const {data:lines,error:le}=await supabase.from('dispatch_invoice_lines').select('*').eq('invoice_id',inv.id).order('delivery_date');
-   if(le)d.append(el('div','empty','Invoice lines unavailable: '+le.message));else d.append(table(['Delivery Date','PO','PU State','DEL State','Revenue','Dispatch Fee','Total'],(lines||[]).map(x=>[dateText(x.delivery_date),x.po_number||'—',x.pickup_state||'—',x.delivery_state||'—',money(x.base_revenue),money(x.dispatch_fee),money(x.dispatch_fee)])));
-   d.append(el('p','finance-week-total','Fee rate: '+Number(inv.fee_percent).toFixed(2)+'% · Base revenue: '+money(inv.base_revenue)+' · Dispatch fee due: '+money(inv.dispatch_fee_total)));root.append(d);
+   if(le)d.append(el('div','empty','Invoice lines unavailable: '+le.message));else d.append(table(['Delivery Date','PO','PU State','DEL State','Revenue','Dispatch Fee','Total'],(lines||[]).map(x=>[dateText(x.delivery_date),x.po_number||'—',x.pickup_state||'—',x.delivery_state||'—',money(x.revenue),money(x.dispatch_fee),money(x.dispatch_fee)])));
+   d.append(el('p','finance-week-total','Fee rate: '+Number(inv.fee_percent).toFixed(2)+'% · Base revenue: '+money(inv.total_revenue)+' · Dispatch fee due: '+money(inv.total_fee)));root.append(d);
   }
  }
  function lookup(rows){
@@ -51,7 +51,7 @@ export async function initFinanceWorkspaces({supabase,user,role}) {
  }
  async function feeSetting(){
   if(!isCarrier)return;const root=$('carrier-dispatch-fee-root');if(!root)return;
-  const {data,error}=await supabase.from('carrier_dispatch_settings').select('dispatch_fee_percent').eq('carrier_user_id',user.id).maybeSingle();if(error){errorBox(root,'Fee setting unavailable. Apply the carrier finance migration first. '+error.message);return}
+  const {data,error}=await supabase.from('carrier_billing_settings').select('dispatch_fee_percent').eq('carrier_user_id',user.id).maybeSingle();if(error){errorBox(root,'Fee setting unavailable. Apply the carrier finance migration first. '+error.message);return}
   const form=el('form','fee-setting-form'),label=el('label','','Agreed dispatch fee (%)'),input=el('input');input.type='number';input.min='0';input.max='100';input.step='0.01';input.required=true;input.value=data?.dispatch_fee_percent??10;
   const save=el('button','button primary','Save fee rate');save.type='submit';const msg=el('p','','Changes apply to future invoices only. Existing invoices retain their original calculations.');form.append(label,input,save,msg);
   form.addEventListener('submit',async e=>{e.preventDefault();const n=Number(input.value);if(!Number.isFinite(n)||n<0||n>100){msg.textContent='Enter a rate from 0 to 100.';return}save.disabled=true;const {error:e2}=await supabase.from('carrier_dispatch_settings').upsert({carrier_user_id:user.id,dispatch_fee_percent:n,updated_at:new Date().toISOString()},{onConflict:'carrier_user_id'});msg.textContent=e2?'Could not save: '+e2.message:'Saved. Future invoices will use '+n.toFixed(2)+'%.';save.disabled=false});root.replaceChildren(form);
@@ -64,7 +64,7 @@ export async function initFinanceWorkspaces({supabase,user,role}) {
   const preview=el('p',''),button=el('button','button primary','Generate Invoice'),msg=el('p','');button.type='submit';
   const update=()=>{const start=weekStart(date.value);preview.textContent='Invoice week: '+dateText(start)+' – '+dateText(plusDays(start,6))};date.addEventListener('change',update);update();
   form.append(h);if(!isCarrier)form.append(cl,select);form.append(dl,date,preview,button,msg);
-  form.addEventListener('submit',async e=>{e.preventDefault();button.disabled=true;msg.textContent='Generating invoice…';const start=weekStart(date.value),end=plusDays(start,6),{data,error}=await supabase.rpc('generate_dispatch_invoice',{p_carrier_user_id:select.value,p_week_start:start,p_week_end:end});msg.textContent=error?error.message:'Invoice #'+data.invoice_number+' generated. Dispatch fee due: '+money(data.dispatch_fee_total);button.disabled=false;await invoices()});root.replaceChildren(form);
+  form.addEventListener('submit',async e=>{e.preventDefault();button.disabled=true;msg.textContent='Generating invoice…';const start=weekStart(date.value),end=plusDays(start,6),{data,error}=await supabase.rpc('generate_dispatch_invoice',{p_carrier_user_id:select.value,p_week_start:start});msg.textContent=error?error.message:'Invoice #'+data.invoice_number+' generated. Dispatch fee due: '+money(data.dispatch_fee_total);button.disabled=false;await invoices()});root.replaceChildren(form);
  }
  try{
   if(carrierError)throw carrierError;const rows=await getRows();finance(rows);lookup(rows);await feeSetting();await generator();await invoices();
