@@ -152,16 +152,24 @@ export async function initLoadHistoryImport({supabase,user,carriers,root,onNotic
   const notice=(message,isError=false)=>onNotice?.(message,isError);
   const renderPreview=async rows=>{
     rows.forEach(r=>{r.errors=[...(r.base_errors||r.errors||[])]});
-    const keys=new Set();let duplicateInFile=0;
-    rows.forEach(r=>{if(keys.has(r.source_import_key)){r.errors.push('Duplicate row in this file');duplicateInFile++}else keys.add(r.source_import_key)});
+    const seenPOs=new Set();let duplicateInFile=0;
+    rows.forEach(r=>{
+      const po=String(r.po_number||'').trim();
+      if(po && seenPOs.has(po)){r.errors.push('Duplicate PO in this file');duplicateInFile++}
+      else if(po)seenPOs.add(po);
+    });
     const carrierId=carrier.value;
-    let existing=new Set();
+    let existingPOs=new Set(), existingKeys=new Set();
     if(carrierId){
-      const {data,error}=await supabase.from('dispatch_loads').select('source_import_key').eq('carrier_user_id',carrierId).not('source_import_key','is',null);
+      const {data,error}=await supabase.from('dispatch_loads').select('po_number,source_import_key').eq('carrier_user_id',carrierId);
       if(error)throw error;
-      existing=new Set((data||[]).map(x=>x.source_import_key));
+      existingPOs=new Set((data||[]).map(x=>String(x.po_number||'').trim()).filter(Boolean));
+      existingKeys=new Set((data||[]).map(x=>x.source_import_key).filter(Boolean));
     }
-    rows.forEach(r=>{if(existing.has(r.source_import_key))r.errors.push('Already imported for this carrier')});
+    rows.forEach(r=>{
+      if(existingPOs.has(String(r.po_number||'').trim()))r.errors.push('PO already exists for this carrier');
+      else if(existingKeys.has(r.source_import_key))r.errors.push('Already imported for this carrier');
+    });
     const ready=rows.filter(r=>!r.errors.length);
     preview.replaceChildren();
     const summary=document.createElement('div');summary.className='load-history-import-summary';
@@ -212,13 +220,15 @@ export async function initLoadHistoryImport({supabase,user,carriers,root,onNotic
     for(const row of rows){
       let loadId=null;
       try{
-        const {data:load,error}=await supabase.from('dispatch_loads').insert({
-          carrier_user_id:carrierId,created_by:importUserId,status:row.status,
+        if(!globalThis.crypto?.randomUUID)throw new Error('This browser does not support secure load ID generation. Open the portal in a current browser over HTTPS and retry.');
+        loadId=globalThis.crypto.randomUUID();
+        const {error:loadError}=await supabase.from('dispatch_loads').insert({
+          id:loadId,carrier_user_id:carrierId,created_by:importUserId,status:row.status,
           po_number:row.po_number,broker_name:row.broker_name,broker_phone:row.broker_phone,weight_lbs:row.weight_lbs,
           miles:row.miles,deadhead_miles:row.deadhead_miles,load_notes:row.load_notes,
           source_import_key:row.source_import_key
-        }).select('id').single();
-        if(error)throw error;loadId=load.id;
+        });
+        if(loadError)throw loadError;
         const stops=[
           {load_id:loadId,stop_order:1,stop_type:'pickup',city:row.pickup_city,state:row.pickup_state,appointment_date:row.pickup_date,appointment_label:row.pickup_time,appointment_type:/fcfs/i.test(row.pickup_time||'')?'fcfs':'appointment'},
           {load_id:loadId,stop_order:2,stop_type:'delivery',city:row.delivery_city,state:row.delivery_state,appointment_date:row.delivery_date,appointment_label:row.delivery_time,appointment_type:/fcfs/i.test(row.delivery_time||'')?'fcfs':'appointment'}
