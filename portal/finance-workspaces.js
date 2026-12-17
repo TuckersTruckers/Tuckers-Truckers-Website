@@ -14,7 +14,7 @@ export async function initFinanceWorkspaces({supabase,user,role}) {
   if(f.error)throw f.error;if(s.error)throw s.error;if(a.error)throw a.error;
   const fm=new Map((f.data||[]).map(x=>[x.load_id,x])),sm=new Map(),am=new Map();
   (s.data||[]).forEach(x=>{if(!sm.has(x.load_id))sm.set(x.load_id,[]);sm.get(x.load_id).push(x)});
-  (a.data||[]).forEach(x=>{if(!am.has(x.load_id))am.set(x.load_id,[]);am.get(x.load_id).push(x)});
+  (a.data||[]).filter(x=>['received','paid'].includes(x.payment_status)).forEach(x=>{if(!am.has(x.load_id))am.set(x.load_id,[]);am.get(x.load_id).push(x)});
   return loads.map(l=>{const ss=sm.get(l.id)||[],p=ss.find(x=>x.stop_type==='pickup'),d=ss.filter(x=>x.stop_type==='delivery').at(-1),fin=fm.get(l.id)||{},base=Number(fin.carrier_pay)||0,access=(am.get(l.id)||[]).reduce((n,x)=>n+(Number(x.amount)||0),0),miles=Number(l.miles)||0,rpm=miles?base/miles:0,market=Number(fin.market_rpm)||0;return {...l,pickup:p,delivery:d,base,access,total:base+access,miles,rpm,variance:market?rpm-market:null}});
  }
  function weekStart(v){const d=new Date(v+'T00:00:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return d.toISOString().slice(0,10)}
