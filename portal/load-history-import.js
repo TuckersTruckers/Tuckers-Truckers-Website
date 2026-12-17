@@ -252,7 +252,9 @@ export async function initLoadHistoryImport({supabase,user,carriers,root,onNotic
           if(cleanupError)failures.push('PO '+(row.po_number||'unknown')+': '+(e.message||e)+'; cleanup also failed: '+cleanupError.message);
           else failures.push('PO '+(row.po_number||'unknown')+': '+(e.message||e));
         }else{
-          const detail=[e.message,e.code,e.details,e.hint].filter(Boolean).join(' · ');
+          const detail=e.code==='23505'
+            ? 'A load with this PO already exists for this carrier (or this row was already imported).'
+            : [e.message,e.code,e.details,e.hint].filter(Boolean).join(' · ');
           failures.push('PO '+(row.po_number||'unknown')+': '+(detail||String(e)));
         }
       }
