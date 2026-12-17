@@ -40,3 +40,31 @@
 .load-board-card-compact .load-route strong{font-size:12px}
 .load-board-card-compact .load-card-actions{margin-top:3px}
 @media(max-width:700px){.load-board-view{flex:1 1 140px}.load-board-tools>*{min-width:0}}
+
+/* Dedicated load workspace and sortable dates */
+.load-board-sort-header{cursor:pointer;user-select:none;white-space:nowrap}
+.load-board-sort-header:hover{background:#e9eaec}
+.load-board-table-row{cursor:pointer}
+.load-board-table-row:focus{outline:2px solid #97343a;outline-offset:-2px}
+.load-detail-page{display:grid;gap:14px;max-width:1500px;margin:0 auto}
+.load-page-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.load-page-heading .button{font:inherit;font-size:12px;font-weight:800;padding:9px 13px;border:1px solid #d9d9d9;border-radius:8px;background:#fff;cursor:pointer}
+.load-page-broker-card,.load-page-lane,.load-page-financial-card,.load-page-route-card{background:#fff;border:1px solid #e3e3e3;border-radius:12px;padding:18px;min-width:0}
+.load-page-broker-card small,.load-page-metrics small,.load-page-pay-grid small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#777;font-weight:850}
+.load-page-broker-card h2{font-size:20px;margin:5px 0}
+.load-page-broker-card p{font-size:13px;margin:4px 0;color:#555}
+.load-page-contact-links{display:flex;gap:14px;flex-wrap:wrap;margin-top:9px}
+.load-page-contact-links a{font-size:12px;color:#97343a;font-weight:800}
+.load-page-lane h1{font-size:clamp(21px,3vw,30px);line-height:1.2;margin:0 0 17px;font-weight:900;letter-spacing:-.025em}
+.load-page-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.load-page-metrics>div,.load-page-pay-grid>div{background:#f7f7f7;border-radius:9px;padding:12px}
+.load-page-metrics strong{display:block;font-size:17px;margin-top:4px}
+.load-page-financial-card h3,.load-page-route-card h3{font-size:15px;margin:0 0 12px}
+.load-page-pay-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.load-page-pay-grid strong{display:block;font-size:21px;margin-top:5px}
+.load-page-route-card p{font-size:12px;color:#666;margin:9px 0 0}
+.load-page-existing-details{display:block;margin:0;padding:16px;background:#fff;border:1px solid #e3e3e3;border-radius:12px}
+.load-page-existing-details>h3{display:none}
+.load-page-existing-details .load-detail-grid{margin-bottom:12px}
+.load-page-existing-details .load-detail-stop{background:#fafafa}
+@media(max-width:650px){.load-page-broker-card,.load-page-lane,.load-page-financial-card,.load-page-route-card{padding:13px}.load-page-metrics{gap:6px}.load-page-metrics>div{padding:9px}.load-page-metrics strong{font-size:14px}.load-page-pay-grid strong{font-size:18px}}
