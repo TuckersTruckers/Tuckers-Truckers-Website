@@ -52,9 +52,9 @@
 .hero:after{z-index:1}
 .hero>div,.hero>a{position:relative;z-index:2}
 .hero-brand-logo{display:none!important}
-.hero.has-carrier-logo:before{inset:0 0 0 34%;background-image:var(--carrier-logo-url);background-size:cover;background-position:center;background-repeat:no-repeat;filter:none}
+.hero.has-carrier-logo:before{inset:0 0 0 34%;background-image:var(--carrier-logo-url);background-size:var(--carrier-logo-size,cover);background-position:var(--carrier-logo-position,center);background-repeat:no-repeat;filter:none}
 .hero.has-carrier-logo>div{max-width:68%}
-@media(max-width:680px){.hero.has-carrier-logo:before{inset:0 0 0 28%}.hero.has-carrier-logo>div{max-width:62%}}
+@media(max-width:680px){.hero.has-carrier-logo:before{inset:0 0 0 28%;background-size:var(--carrier-logo-size,cover);background-position:var(--carrier-logo-position,center)}.hero.has-carrier-logo>div{max-width:62%}}
 .overview-heading{margin-top:30px}
 #metrics{gap:16px}
 .metric-card{min-height:145px;padding:20px 21px 18px;border-radius:11px}
@@ -462,6 +462,7 @@ import { initFinanceWorkspace } from './finance-workspace.js';
 const supabase=createClient('https://bvrlpwkzqmqfcupqjugf.supabase.co','sb_publishable_rK1mYtBCgePRh9gqrn_hwA_7a_zxOLZ');
 const $=id=>document.getElementById(id);
 let user=null, role='unassigned', carriers=[];
+let carrierLogoPath=null, carrierLogoPosition={zoom:1,x:50,y:50}, carrierLogoUrl=null;
 const moduleSpecs=[
  ['performance','Weekly Performance','Week-over-week truck performance, gross revenue, loaded miles, deadhead, RPM, and delivery count.'],
  ['factoring','Factoring','Completed loads staged for factoring submission, with invoice and paperwork readiness.'],
@@ -506,7 +507,7 @@ function addModulePanels(){
   if($(id+'-panel'))continue;
   const section=document.createElement('section');section.id=id+'-panel';section.hidden=true;
   if(id==='company'){
-   section.innerHTML='<div class="section-title"><div><h2>Company Profile</h2><p>Confirmed company and primary account-holder information. Contact Tucker’s Truckers if any approved details need to change.</p></div></div><div class="card"><h2>Company Logo</h2><p>Upload your company logo to personalize the Hero Banner on your Dashboard. PNG or JPG, maximum 5 MB.</p><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0"><img id="carrier-company-logo-preview" alt="Current company logo" hidden style="width:170px;height:90px;object-fit:contain;background:#202020;border:1px solid var(--line);border-radius:9px;padding:8px"><span id="carrier-company-logo-empty" class="empty">No company logo uploaded.</span></div><form id="carrier-company-logo-form"><div class="grid" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><div><label for="carrier-company-logo-file">Company Logo file</label><input id="carrier-company-logo-file" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg"></div><div class="carrier-actions"><button class="button primary" type="submit">Upload logo</button><button class="button" id="carrier-company-logo-remove" type="button" hidden>Remove logo</button></div></div></form><p id="carrier-company-logo-status" role="status" style="margin:10px 0 0"></p></div><div class="card"><div id="carrier-company-profile" class="profile-summary-grid"><div class="empty">Loading company information…</div></div></div>';
+   section.innerHTML='<div class="section-title"><div><h2>Company Profile</h2><p>Confirmed company and primary account-holder information. Contact Tucker’s Truckers if any approved details need to change.</p></div></div><div class="card"><h2>Company Logo</h2><p>Upload your company logo to personalize the Hero Banner on your Dashboard. PNG or JPG, maximum 5 MB.</p><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0"><img id="carrier-company-logo-preview" alt="Current company logo" hidden style="width:170px;height:90px;object-fit:contain;background:#202020;border:1px solid var(--line);border-radius:9px;padding:8px"><span id="carrier-company-logo-empty" class="empty">No company logo uploaded.</span></div><form id="carrier-company-logo-form"><div class="grid" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><div><label for="carrier-company-logo-file">Company Logo file</label><input id="carrier-company-logo-file" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg"></div><div class="carrier-actions"><button class="button primary" type="submit">Upload logo</button><button class="button" id="carrier-company-logo-remove" type="button" hidden>Remove logo</button></div></div></form><div id="carrier-logo-placement-editor" hidden style="margin-top:16px;padding-top:16px;border-top:1px solid var(--line)"><h3>Adjust Dashboard Banner Placement</h3><p>Zoom and reposition the existing logo without uploading or changing the original file.</p><div id="carrier-logo-placement-preview" style="width:100%;aspect-ratio:3.4/1;min-height:100px;border-radius:9px;background:#202020 center/cover no-repeat;border:1px solid var(--line);margin:10px 0"></div><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><label>Zoom <input id="carrier-logo-zoom" type="range" min="1" max="3" step=".05" value="1"></label><label>Horizontal position <input id="carrier-logo-x" type="range" min="0" max="100" step="1" value="50"></label><label>Vertical position <input id="carrier-logo-y" type="range" min="0" max="100" step="1" value="50"></label></div><div class="carrier-actions" style="margin-top:12px"><button class="button primary" id="carrier-logo-placement-save" type="button">Save placement</button><button class="button" id="carrier-logo-placement-reset" type="button">Reset placement</button></div></div><div class="carrier-actions" style="margin-top:10px"><button class="button" id="carrier-logo-placement-edit" type="button" hidden>Edit Placement</button></div><p id="carrier-company-logo-status" role="status" style="margin:10px 0 0"></p></div><div class="card"><div id="carrier-company-profile" class="profile-summary-grid"><div class="empty">Loading company information…</div></div></div>';
   }else if(id==='performance'){
    section.innerHTML='<div class="section-title"><div><h2>Weekly Finance</h2><p>Delivered-load revenue, RPM, and accessorial reporting.</p></div></div><div id="finance-workspace-root"></div>';
   }else if(id==='dispatch-invoices'){
@@ -547,6 +548,13 @@ function addModulePanels(){
  });
 
 
+ const placementEdit=$('carrier-logo-placement-edit'),placementEditor=$('carrier-logo-placement-editor');
+ const placementInputs={zoom:$('carrier-logo-zoom'),x:$('carrier-logo-x'),y:$('carrier-logo-y')};
+ function applyCarrierLogoPlacement(){carrierLogoPosition={zoom:Number(placementInputs.zoom?.value||1),x:Number(placementInputs.x?.value||50),y:Number(placementInputs.y?.value||50)};const size=(carrierLogoPosition.zoom*100)+'% auto',pos=carrierLogoPosition.x+'% '+carrierLogoPosition.y+'%';const hero=document.querySelector('.hero'),preview=$('carrier-logo-placement-preview');if(hero){hero.style.setProperty('--carrier-logo-size',size);hero.style.setProperty('--carrier-logo-position',pos)}if(preview){preview.style.backgroundSize=size;preview.style.backgroundPosition=pos}}
+ placementEdit?.addEventListener('click',()=>{placementEditor.hidden=!placementEditor.hidden;if(!placementEditor.hidden){placementInputs.zoom.value=carrierLogoPosition.zoom||1;placementInputs.x.value=carrierLogoPosition.x??50;placementInputs.y.value=carrierLogoPosition.y??50;applyCarrierLogoPlacement()}});
+ Object.values(placementInputs).forEach(input=>input?.addEventListener('input',applyCarrierLogoPlacement));
+ $('carrier-logo-placement-reset')?.addEventListener('click',()=>{placementInputs.zoom.value=1;placementInputs.x.value=50;placementInputs.y.value=50;applyCarrierLogoPlacement()});
+ $('carrier-logo-placement-save')?.addEventListener('click',async()=>{if(!carrierLogoPath)return notice('Upload a company logo before adjusting placement.','error');applyCarrierLogoPlacement();const button=$('carrier-logo-placement-save');button.disabled=true;const {error}=await supabase.from('carrier_branding').update({logo_position:carrierLogoPosition,updated_at:new Date().toISOString()}).eq('user_id',user.id);button.disabled=false;if(error)return notice('Logo placement could not be saved: '+error.message,'error');notice('Dashboard logo placement saved.','success')});
  document.querySelectorAll('[data-open-tab]').forEach(button=>button.addEventListener('click',()=>activateTab(button.dataset.openTab)));
 }
 $('year').textContent=new Date().getFullYear();
@@ -596,9 +604,10 @@ async function loadCarrierBrandLogo(carrierUserId){
  if(hero){hero.classList.remove('has-carrier-logo');hero.style.removeProperty('--carrier-logo-url')}
  if(img){img.hidden=true;img.removeAttribute('src')}
  if(preview){preview.hidden=true;preview.removeAttribute('src');if(empty)empty.hidden=false;if(remove)remove.hidden=true}
- const {data:branding,error}=await supabase.from('carrier_branding').select('logo_path').eq('user_id',carrierUserId).maybeSingle();
+ const {data:branding,error}=await supabase.from('carrier_branding').select('logo_path,logo_position').eq('user_id',carrierUserId).maybeSingle();
  if(error){notice('Company logo could not be loaded. '+error.message,'error');return null}
- if(!branding?.logo_path)return null;
+ if(!branding?.logo_path){carrierLogoPath=null;carrierLogoUrl=null;return null;}
+ carrierLogoPath=branding.logo_path;carrierLogoPosition=branding.logo_position||{zoom:1,x:50,y:50};
  const {data:link,error:linkError}=await supabase.storage.from('carrier-documents').createSignedUrl(branding.logo_path,3600);
  if(linkError){notice('Company logo could not be opened. '+linkError.message,'error');return null}
  if(hero){hero.style.setProperty('--carrier-logo-url','url("'+link.signedUrl.replace(/"/g,'\\"')+'")');hero.classList.add('has-carrier-logo')}
