@@ -601,7 +601,9 @@ function row(title,detail,badge,action,actionText){const el=document.createEleme
 
 async function loadCarrierBrandLogo(carrierUserId){
  const hero=document.querySelector('.hero'),img=$('carrier-brand-logo'),preview=$('carrier-company-logo-preview'),empty=$('carrier-company-logo-empty'),remove=$('carrier-company-logo-remove');
- if(hero){hero.classList.remove('has-carrier-logo');hero.style.removeProperty('--carrier-logo-url')}
+ if(hero){hero.classList.remove('has-carrier-logo');hero.style.removeProperty('--carrier-logo-url');hero.style.removeProperty('--carrier-logo-size');hero.style.removeProperty('--carrier-logo-position')}
+ const placementEditButton=$('carrier-logo-placement-edit');if(placementEditButton)placementEditButton.hidden=true;
+ const placementEditor=$('carrier-logo-placement-editor');if(placementEditor)placementEditor.hidden=true;
  if(img){img.hidden=true;img.removeAttribute('src')}
  if(preview){preview.hidden=true;preview.removeAttribute('src');if(empty)empty.hidden=false;if(remove)remove.hidden=true}
  const {data:branding,error}=await supabase.from('carrier_branding').select('logo_path,logo_position').eq('user_id',carrierUserId).maybeSingle();
