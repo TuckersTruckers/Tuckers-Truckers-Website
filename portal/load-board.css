@@ -18,3 +18,25 @@
 .load-accessorial-form{display:grid;grid-template-columns:1fr 120px 1fr auto;gap:7px;margin-top:10px}
 .load-accessorial-form input,.load-accessorial-form select{min-width:0;min-height:36px;padding:7px 8px;border:1px solid #d8d8d8;border-radius:7px;background:#fff;font:inherit;font-size:11px}
 @media(max-width:700px){.load-history-import-controls,.load-accessorial-form{grid-template-columns:1fr}.load-history-import-heading{align-items:flex-start}}
+
+/* Compact, spreadsheet-style load board */
+.load-board-view{min-height:42px;padding:9px 12px;border:1px solid #d9d9d9;border-radius:8px;background:#fff;color:#191919;font:inherit;font-size:13px;min-width:140px}
+.load-board-table-wrap{width:100%;max-width:100%;overflow:auto;border:1px solid #dedede;border-radius:9px;background:#fff}
+.load-board-table{width:100%;min-width:1080px;border-collapse:separate;border-spacing:0;font-size:11px;white-space:nowrap}
+.load-board-table th{position:sticky;top:0;z-index:1;background:#f3f4f5;color:#555;text-align:left;text-transform:uppercase;letter-spacing:.045em;font-size:9px;font-weight:850;padding:10px 9px;border-bottom:1px solid #dcdcdc}
+.load-board-table td{padding:8px 9px;border-bottom:1px solid #ededed;color:#303030;vertical-align:middle}
+.load-board-table tbody tr:last-child td{border-bottom:0}
+.load-board-table-row:hover{background:#fafafa}
+.load-board-table-po{font-weight:850;color:#191919}
+.load-board-table-action{text-align:right}
+.load-board-table-action .button{font:inherit;font-size:10px;font-weight:800;padding:5px 8px;border:1px solid #d7d7d7;border-radius:6px;background:#fff;color:#333;cursor:pointer}
+.load-board-table-detail-row>td{padding:0 10px 10px;background:#fafafa}
+.load-board-table-detail-row .load-detail-panel{margin:0;padding:12px 0;border-top:0}
+.load-board-table-detail-row .load-detail-stop{margin:8px 0}
+.load-board-card-compact{padding:10px 12px;border-radius:8px;box-shadow:none}
+.load-board-card-compact .load-route{padding:8px 0;margin-top:3px}
+.load-board-card-compact .load-card-meta{padding:7px 0;gap:7px}
+.load-board-card-compact .load-card-top strong{font-size:13px}
+.load-board-card-compact .load-route strong{font-size:12px}
+.load-board-card-compact .load-card-actions{margin-top:3px}
+@media(max-width:700px){.load-board-view{flex:1 1 140px}.load-board-tools>*{min-width:0}}
