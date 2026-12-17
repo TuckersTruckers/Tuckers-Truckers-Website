@@ -90,7 +90,7 @@ export function setupOwnerNavigation({ onShowPanel, onOpenPage }) {
     },
     'Load Board': {
       copy: 'Load search and dispatch workflows.',
-      groups: [{ heading: 'LOAD MANAGEMENT', items: [['Load Board', 'panel', 'loads'], ['Quotes', 'panel', 'quotes']] }]
+      groups: [{ heading: 'LOAD MANAGEMENT', items: [['Load Board', 'panel', 'loads'], ['Load Lookup', 'panel', 'lookup'], ['Quotes', 'panel', 'quotes']] }]
     },
     Carriers: {
       copy: 'Manage carrier records, onboarding, and approvals.',
@@ -101,7 +101,7 @@ export function setupOwnerNavigation({ onShowPanel, onOpenPage }) {
     },
     Finance: {
       copy: 'Financial tools and carrier settlement workflows.',
-      groups: [{ heading: 'FINANCIAL WORKSPACE', items: [['Overview', 'panel', 'factoring'], ['Factoring', 'panel', 'factoring'], ['Expenses', 'panel', 'expenses']] }]
+      groups: [{ heading: 'FINANCIAL WORKSPACE', items: [['Weekly Finance', 'panel', 'performance'], ['Dispatch Invoices', 'panel', 'dispatch-invoices'], ['Factoring', 'panel', 'factoring'], ['Expenses', 'panel', 'expenses']] }]
     },
     Administration: {
       copy: 'Control account provisioning, assignments, and platform access.',
