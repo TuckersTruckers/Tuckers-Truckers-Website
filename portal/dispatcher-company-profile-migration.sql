@@ -41,6 +41,7 @@ using ((select public.is_portal_admin()))
 with check ((select public.is_portal_admin()));
 
 -- Carriers may read only their own dispatcher assignment; they cannot alter assignments.
+grant select on public.dispatcher_carrier_assignments to authenticated;
 drop policy if exists "Carriers read their dispatcher assignments" on public.dispatcher_carrier_assignments;
 create policy "Carriers read their dispatcher assignments"
 on public.dispatcher_carrier_assignments for select to authenticated
