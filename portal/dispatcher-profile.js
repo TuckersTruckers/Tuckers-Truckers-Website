@@ -19,7 +19,6 @@ export async function initOwnerDispatcherCompanyProfile({supabase,user,root=$('d
   const input=document.createElement('input');input.id='dispatcher-company-'+key;input.type=type;input.required=key==='company_name';input.value=key==='company_name'?COMPANY_DEFAULT:'';
   wrap.append(title,input);controls[key]=input;
   if(canHide){const hideLabel=document.createElement('label');hideLabel.className='dispatcher-hide-option';const check=document.createElement('input');check.type='checkbox';check.id='dispatcher-company-hide-'+key;hideLabel.append(check,document.createTextNode('Hide'));wrap.append(hideLabel);controls['hide_'+key]=check}
-  else {const hideLabel=document.createElement('label');hideLabel.className='dispatcher-hide-option';const check=document.createElement('input');check.type='checkbox';check.id='dispatcher-company-hide-'+key;hideLabel.append(check,document.createTextNode('Hide'));wrap.append(hideLabel);controls['hide_'+key]=check}
   form.append(wrap);
  }
  const actions=document.createElement('div');actions.className='carrier-actions';
@@ -28,11 +27,11 @@ export async function initOwnerDispatcherCompanyProfile({supabase,user,root=$('d
  actions.append(save);form.append(actions,status);root.replaceChildren(form);
  const {data,error}=await supabase.from('dispatcher_company_profiles').select('*').eq('dispatcher_user_id',user.id).maybeSingle();
  if(error){status.textContent='Could not load your dispatcher company profile: '+error.message;save.disabled=true;return}
- if(data){for(const key of ['company_name','contact_name','phone','email'])controls[key].value=data[key]||'';for(const key of ['company_name','contact_name','phone','email'])controls['hide_'+key].checked=Boolean(data['hide_'+key])}
+ if(data){for(const key of ['company_name','contact_name','phone','email'])controls[key].value=data[key]||'';for(const key of ['contact_name','phone','email'])controls['hide_'+key].checked=Boolean(data['hide_'+key])}
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(!form.reportValidity())return;
   save.disabled=true;status.textContent='Saving…';
-  const payload={dispatcher_user_id:user.id,company_name:controls.company_name.value.trim(),contact_name:controls.contact_name.value.trim()||null,phone:controls.phone.value.trim()||null,email:controls.email.value.trim()||null,hide_company_name:controls.hide_company_name.checked,hide_contact_name:controls.hide_contact_name.checked,hide_phone:controls.hide_phone.checked,hide_email:controls.hide_email.checked,updated_at:new Date().toISOString()};
+  const payload={dispatcher_user_id:user.id,company_name:controls.company_name.value.trim(),contact_name:controls.contact_name.value.trim()||null,phone:controls.phone.value.trim()||null,email:controls.email.value.trim()||null,hide_contact_name:controls.hide_contact_name.checked,hide_phone:controls.hide_phone.checked,hide_email:controls.hide_email.checked,updated_at:new Date().toISOString()};
   const {error:saveError}=await supabase.from('dispatcher_company_profiles').upsert(payload,{onConflict:'dispatcher_user_id'});
   status.textContent=saveError?'Could not save your profile: '+saveError.message:'Company profile saved. Carriers will see only the information you have not hidden.';
   save.disabled=false;
