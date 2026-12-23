@@ -52,10 +52,12 @@ export async function initFinanceWorkspaces({supabase,user,role}) {
  }
  async function feeSetting(){
   if(!isCarrier)return;const root=$('carrier-dispatch-fee-root');if(!root)return;
-  const {data,error}=await supabase.from('carrier_billing_settings').select('dispatch_fee_percent').eq('carrier_user_id',user.id).maybeSingle();if(error){errorBox(root,'Fee setting unavailable. Apply the carrier finance migration first. '+error.message);return}
-  const form=el('form','fee-setting-form'),label=el('label','','Agreed dispatch fee (%)'),input=el('input');input.type='number';input.min='0';input.max='100';input.step='0.01';input.required=true;input.value=data?.dispatch_fee_percent??10;
-  const save=el('button','button primary','Save fee rate');save.type='submit';const msg=el('p','','Changes apply to future invoices only. Existing invoices retain their original calculations.');form.append(label,input,save,msg);
-  form.addEventListener('submit',async e=>{e.preventDefault();const n=Number(input.value);if(!Number.isFinite(n)||n<0||n>100){msg.textContent='Enter a rate from 0 to 100.';return}save.disabled=true;const {error:e2}=await supabase.from('carrier_billing_settings').upsert({carrier_user_id:user.id,dispatch_fee_percent:n,updated_at:new Date().toISOString()},{onConflict:'carrier_user_id'});msg.textContent=e2?'Could not save: '+e2.message:'Saved. Future invoices will use '+n.toFixed(2)+'%.';save.disabled=false});root.replaceChildren(form);
+  const {data,error}=await supabase.from('carrier_billing_settings').select('dispatch_fee_percent').eq('carrier_user_id',user.id).maybeSingle();
+  if(error){errorBox(root,'Agreed dispatch fee unavailable: '+error.message);return}
+  root.replaceChildren();
+  const line=el('p','dispatcher-fee','Agreed dispatch fee: '+Number(data?.dispatch_fee_percent??10).toFixed(2).replace(/\.?0+$/,'')+'%');
+  const note=el('p','empty','Your dispatcher manages this rate. Changes apply to future invoices only; existing invoices keep their original fee.');
+  root.append(line,note);
  }
  async function generator(){
   if(!canGenerate)return;const root=$('dispatch-invoice-generator');if(!root)return;

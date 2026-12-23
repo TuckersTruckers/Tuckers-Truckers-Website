@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dispatcher Company Profile · Tucker's Truckers</title>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<style>
+:root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#202124;background:#f5f6f7;--red:#97343a;--line:#e1e3e5;--muted:#72777d}
+*{box-sizing:border-box}body{margin:0}.header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 26px;background:#fff;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:12px;color:#202124;text-decoration:none;font-weight:900;letter-spacing:.04em}.brand img{width:52px;height:46px;object-fit:contain}.brand small{display:block;font-size:9px;letter-spacing:.16em;color:var(--muted)}.header-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.button{display:inline-flex;align-items:center;justify-content:center;border:1px solid #d2d5d8;border-radius:8px;padding:10px 14px;background:#fff;color:#222;font-weight:750;text-decoration:none;cursor:pointer}.button.primary{background:var(--red);border-color:var(--red);color:#fff}.page{max-width:850px;margin:34px auto;padding:0 18px 60px}.eyebrow{font-size:11px;font-weight:850;letter-spacing:.12em;color:var(--red)}h1{margin:6px 0 8px;font-size:30px}.intro{color:var(--muted);line-height:1.55}.dispatcher-company-form{margin-top:22px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 6px 22px rgba(0,0,0,.04)}.dispatcher-company-form>p{color:var(--muted);line-height:1.5}.dispatcher-company-field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:14px 0;border-bottom:1px solid #eceeef}.dispatcher-company-field>label:first-child{grid-column:1/-1;font-weight:750;font-size:13px}.dispatcher-company-field input:not([type=checkbox]){width:100%;min-width:0;padding:11px 12px;border:1px solid #d5d8da;border-radius:8px;font:inherit}.dispatcher-hide-option{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;white-space:nowrap}.dispatcher-hide-option input{width:16px;height:16px;accent-color:var(--red)}.dispatcher-company-form .carrier-actions{margin-top:18px}.dispatcher-company-status{min-height:20px;color:var(--muted);font-size:13px}@media(max-width:560px){.header{padding:12px}.brand img{width:42px}.page{margin-top:22px}.dispatcher-company-form{padding:16px}.dispatcher-company-field{grid-template-columns:1fr auto}}
+</style>
+</head>
+<body>
+<header class="header"><a class="brand" href="dashboard.html"><img src="../assets/tuckers-truckers-logo.svg" alt=""><span>TUCKER'S TRUCKERS<small>OPERATIONS PORTAL</small></span></a><div class="header-actions"><a class="button" href="dashboard.html">Dashboard</a><button class="button" id="signout" type="button">Sign out</button></div></header>
+<main class="page"><p class="eyebrow">ADMINISTRATION</p><h1>Company Profile</h1><p class="intro">This is the public-facing dispatcher profile shown to carriers assigned to Tucker's Truckers. Fill in your company details and select Hide beside any information you do not want carriers to see.</p><div id="dispatcher-company-profile-root"><div class="dispatcher-company-form">Loading company profile…</div></div></main>
+<script type="module">
+import{createClient}from'https://esm.sh/@supabase/supabase-js@2';
+import{initOwnerDispatcherCompanyProfile}from'./dispatcher-profile.js';
+const supabase=createClient('https://bvrlpwkzqmqfcupqjugf.supabase.co','sb_publishable_rK1mYtBCgePRh9gqrn_hwA_7a_zxOLZ');
+const {data:{session}}=await supabase.auth.getSession();
+if(!session)location.replace('index.html');
+else{
+ const {data:admin,error}=await supabase.rpc('is_portal_admin');
+ if(error||admin!==true)document.querySelector('main').innerHTML='<h1>Administrator access required</h1><p>This company profile can only be managed by the platform administrator.</p>';
+ else{const {data:{user}}=await supabase.auth.getUser();await initOwnerDispatcherCompanyProfile({supabase,user});}
+}
+document.getElementById('signout').addEventListener('click',async()=>{await supabase.auth.signOut();location.replace('index.html')});
+</script>
+</body></html>

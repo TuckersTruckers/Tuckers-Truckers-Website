@@ -32,7 +32,7 @@ export function setupOwnerNavigation({ onShowPanel, onOpenPage }) {
       ['HOME', [['Dashboard', 'dashboard-panel']]],
       ['LOAD BOARD', [['Load Board', 'loads-panel'], ['Load Lookup', 'load-lookup-panel']]],
       ['EQUIPMENT', [['Equipment', 'equipment-panel']]],
-      ['DRIVERS', [['Drivers', 'drivers-panel']]],
+      ['CONNECTED USERS', [['Drivers', 'drivers-panel'], ['Dispatchers', 'dispatchers-panel']]],
       ['FINANCE', [['Revenue', 'finance-panel'], ['Dispatch Invoices', 'dispatch-invoices-panel'], ['Factoring Invoices', 'factoring-invoices-panel'], ['Expenses', 'expenses-panel']]],
       ['BROKERS', [['Brokers', 'brokers-panel'], ['Preferred Contacts', 'preferred-contacts-panel']]],
       ['ADMINISTRATION', [['Company Profile', 'company-profile'], ['Company Documents', 'company-documents']]]
@@ -105,7 +105,7 @@ export function setupOwnerNavigation({ onShowPanel, onOpenPage }) {
     },
     Administration: {
       copy: 'Control account provisioning, assignments, and platform access.',
-      groups: [{ heading: 'PLATFORM ADMINISTRATION', items: [['Account Provisioning', 'page', 'admin.html#carrier-panel'], ['Driver & Carrier Assignments', 'page', 'admin.html#driver-panel'], ['Dispatcher Access', 'page', 'admin.html#dispatcher-assignment-section']] }]
+      groups: [{ heading: 'PLATFORM ADMINISTRATION', items: [['Account Provisioning', 'page', 'admin.html#carrier-panel'], ['Driver & Carrier Assignments', 'page', 'admin.html#driver-panel'], ['Dispatcher Access', 'page', 'admin.html#dispatcher-assignment-section'], ['Company Profile', 'page', 'dispatcher-company-profile.html']] }]
     }
   };
 
