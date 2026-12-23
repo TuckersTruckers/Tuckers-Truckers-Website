@@ -56,9 +56,9 @@ export async function initCarrierDispatcherCards({supabase,carrierUserId,root=$(
  for(const id of ids){
   const p=byId.get(id)||{company_name:COMPANY_DEFAULT};
   const details=document.createElement('details');details.className='card dispatcher-company-card';
-  const summary=document.createElement('summary');summary.textContent=p.hide_company_name?'Dispatcher':(p.company_name||COMPANY_DEFAULT);
+  const summary=document.createElement('summary');summary.textContent=p.company_name||'Dispatcher';
   const body=document.createElement('div');body.className='dispatcher-company-card-body';
-  const fields=[['Contact',p.contact_name,p.hide_contact_name],['Phone',p.phone,p.hide_phone],['Email',p.email,p.hide_email]];
+  const fields=[['Contact',p.contact_name,false],['Phone',p.phone,false],['Email',p.email,false]];
   for(const [label,value,hidden] of fields){if(hidden||!value)continue;const line=document.createElement('p');const strong=document.createElement('strong');strong.textContent=label+': ';line.append(strong,document.createTextNode(value));body.append(line)}
   const fee=document.createElement('small');fee.className='dispatcher-fee';fee.textContent='Dispatch fee '+Number(fees?.dispatch_fee_percent??10).toFixed(2).replace(/\.?0+$/,'')+'%';body.append(fee);
   details.append(summary,body);root.append(details);
