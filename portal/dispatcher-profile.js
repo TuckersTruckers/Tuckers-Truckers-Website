@@ -47,7 +47,7 @@ export async function initCarrierDispatcherCards({supabase,carrierUserId,root=$(
  const ids=[...new Set((assignments||[]).map(x=>x.dispatcher_user_id))];
  if(!ids.length){root.textContent='No dispatcher has been assigned to this carrier account yet.';return}
  const [{data:profiles,error:profileError},{data:fees,error:feeError}]=await Promise.all([
-  supabase.from('dispatcher_company_profiles').select('dispatcher_user_id,company_name,contact_name,phone,email,hide_company_name,hide_contact_name,hide_phone,hide_email').in('dispatcher_user_id',ids),
+  supabase.from('dispatcher_company_profiles_shared').select('dispatcher_user_id,company_name,contact_name,phone,email').in('dispatcher_user_id',ids),
   supabase.from('carrier_billing_settings').select('carrier_user_id,dispatch_fee_percent').eq('carrier_user_id',carrierUserId).maybeSingle()
  ]);
  if(profileError){root.textContent='Dispatcher company profiles could not be loaded: '+profileError.message;return}
