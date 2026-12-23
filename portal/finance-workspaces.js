@@ -55,7 +55,7 @@ export async function initFinanceWorkspaces({supabase,user,role}) {
   const {data,error}=await supabase.from('carrier_billing_settings').select('dispatch_fee_percent').eq('carrier_user_id',user.id).maybeSingle();
   if(error){errorBox(root,'Agreed dispatch fee unavailable: '+error.message);return}
   root.replaceChildren();
-  const line=el('p','dispatcher-fee','Agreed dispatch fee: '+Number(data?.dispatch_fee_percent??10).toFixed(2).replace(/\\.?0+$/,'')+'%');
+  const line=el('p','dispatcher-fee','Agreed dispatch fee: '+Number(data?.dispatch_fee_percent??10).toFixed(2).replace(/\.?0+$/,'')+'%');
   const note=el('p','empty','Your dispatcher manages this rate. Changes apply to future invoices only; existing invoices keep their original fee.');
   root.append(line,note);
  }
