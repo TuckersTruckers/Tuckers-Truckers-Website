@@ -60,7 +60,7 @@ export async function initCarrierDispatcherCards({supabase,carrierUserId,root=$(
   const body=document.createElement('div');body.className='dispatcher-company-card-body';
   const fields=[['Contact',p.contact_name,p.hide_contact_name],['Phone',p.phone,p.hide_phone],['Email',p.email,p.hide_email]];
   for(const [label,value,hidden] of fields){if(hidden||!value)continue;const line=document.createElement('p');const strong=document.createElement('strong');strong.textContent=label+': ';line.append(strong,document.createTextNode(value));body.append(line)}
-  const fee=document.createElement('small');fee.className='dispatcher-fee';fee.textContent='Dispatch fee '+Number(fees?.dispatch_fee_percent??10).toFixed(2).replace(/\\.?0+$/,'')+'%';body.append(fee);
+  const fee=document.createElement('small');fee.className='dispatcher-fee';fee.textContent='Dispatch fee '+Number(fees?.dispatch_fee_percent??10).toFixed(2).replace(/\.?0+$/,'')+'%';body.append(fee);
   details.append(summary,body);root.append(details);
  }
 }
