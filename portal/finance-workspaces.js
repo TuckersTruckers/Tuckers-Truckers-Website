@@ -1,15 +1,20 @@
 export async function initFinanceWorkspaces({supabase,user,role}) {
- const $=id=>document.getElementById(id), canGenerate=['dispatcher','dispatcher_admin','platform_owner'].includes(role), isCarrier=['carrier','carrier_admin'].includes(role);
+ const $=id=>document.getElementById(id), canManage=['dispatcher','dispatcher_admin','platform_owner'].includes(role), isCarrier=['carrier','carrier_admin'].includes(role);
  const money=v=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(v)||0);
  const dateText=v=>v?new Date(v+'T00:00:00').toLocaleDateString('en-US'):'—';
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
  const cell=(tr,v,head=false)=>tr.append(el(head?'th':'td','',v??'—'));
  const errorBox=(root,msg)=>root.replaceChildren(el('div','empty',msg));
- const {data:carriers,error:carrierError}=isCarrier?{data:[{user_id:user.id,business_name:'My company'}],error:null}:await supabase.from('carrier_profiles').select('user_id,business_name').order('business_name');
- const selectedCarrier=()=>$('dispatch-invoice-carrier')?.value||user.id;
+ const {data:carriers,error:carrierError}=isCarrier?{data:[{user_id:user.id,business_name:'My company'}],error:null}:await supabase.from('carrier_profiles').select('user_id,business_name,mc_number').order('business_name');
+ let selectedCarrierId=isCarrier?user.id:(carriers||[]).length===1?carriers[0].user_id:'';
+ let allRows=[],invoiceRows=[];
+ function localDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+ function weekStart(v){const d=new Date(v+'T00:00:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return localDate(d)}
+ function plusDays(v,n){const d=new Date(v+'T00:00:00');d.setDate(d.getDate()+n);return localDate(d)}
+ function table(headers,rows){const wrap=el('div','load-board-table-wrap'),t=el('table','load-board-table'),head=el('thead'),tr=el('tr');headers.forEach(x=>cell(tr,x,true));head.append(tr);t.append(head);const body=el('tbody');if(!rows.length){const r=el('tr'),c=el('td','empty','No records found.');c.colSpan=headers.length;r.append(c);body.append(r)}rows.forEach(row=>{const r=el('tr');row.forEach(x=>cell(r,x));body.append(r)});t.append(body);wrap.append(t);return wrap}
  async function getRows(){
-  const {data:loads,error}=await supabase.from('dispatch_loads').select('*').order('created_at',{ascending:false});if(error)throw error;
-  const ids=(loads||[]).map(x=>x.id);if(!ids.length)return [];
+  let q=supabase.from('dispatch_loads').select('*').order('created_at',{ascending:false});if(isCarrier)q=q.eq('carrier_user_id',user.id);
+  const {data:loads,error}=await q;if(error)throw error;const ids=(loads||[]).map(x=>x.id);if(!ids.length)return [];
   const [f,s,a]=await Promise.all([supabase.from('dispatch_load_financials').select('*').in('load_id',ids),supabase.from('dispatch_load_stops').select('*').in('load_id',ids).order('stop_order'),supabase.from('dispatch_load_accessorials').select('*').in('load_id',ids)]);
   if(f.error)throw f.error;if(s.error)throw s.error;if(a.error)throw a.error;
   const fm=new Map((f.data||[]).map(x=>[x.load_id,x])),sm=new Map(),am=new Map();
@@ -17,59 +22,52 @@ export async function initFinanceWorkspaces({supabase,user,role}) {
   (a.data||[]).filter(x=>['received','paid'].includes(x.payment_status)).forEach(x=>{if(!am.has(x.load_id))am.set(x.load_id,[]);am.get(x.load_id).push(x)});
   return loads.map(l=>{const ss=sm.get(l.id)||[],p=ss.find(x=>x.stop_type==='pickup'),d=ss.filter(x=>x.stop_type==='delivery').at(-1),fin=fm.get(l.id)||{},base=Number(fin.carrier_pay)||0,access=(am.get(l.id)||[]).reduce((n,x)=>n+(Number(x.amount)||0),0),miles=Number(l.miles)||0,rpm=miles?base/miles:0,market=Number(fin.market_rpm)||0;return {...l,pickup:p,delivery:d,base,access,total:base+access,miles,rpm,variance:market?rpm-market:null}});
  }
- function localDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
- function weekStart(v){const d=new Date(v+'T00:00:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return localDate(d)}
- function plusDays(v,n){const d=new Date(v+'T00:00:00');d.setDate(d.getDate()+n);return localDate(d)}
- function table(headers,rows){const wrap=el('div','load-board-table-wrap'),t=el('table','load-board-table'),head=el('thead'),tr=el('tr');headers.forEach(x=>cell(tr,x,true));head.append(tr);t.append(head);const body=el('tbody');rows.forEach(row=>{const r=el('tr');row.forEach(x=>cell(r,x));body.append(r)});t.append(body);wrap.append(t);return wrap}
+ const scopedRows=()=>allRows.filter(x=>!selectedCarrierId||x.carrier_user_id===selectedCarrierId);
+ function addCarrierPicker(root){if(isCarrier||!root)return;const wrap=el('label','finance-carrier-picker'),label=el('span','','Carrier workspace'),select=el('select');select.append(new Option('All authorized carriers',''));(carriers||[]).forEach(c=>select.append(new Option((c.business_name||'Carrier')+(c.mc_number?' · MC '+c.mc_number:''),c.user_id)));select.value=selectedCarrierId;select.onchange=async()=>{selectedCarrierId=select.value;await refresh()};wrap.append(label,select);root.append(wrap)}
+ function addViewToggle(root,key,render){const bar=el('div','finance-view-toggle'),tableBtn=el('button','button','Table'),calendarBtn=el('button','button','Calendar');tableBtn.type=calendarBtn.type='button';let mode='table';const draw=()=>{tableBtn.classList.toggle('active',mode==='table');calendarBtn.classList.toggle('active',mode==='calendar');render(mode)};tableBtn.onclick=()=>{mode='table';draw()};calendarBtn.onclick=()=>{mode='calendar';draw()};bar.append(tableBtn,calendarBtn);root.append(bar);return draw}
+ function calendar(root,items,dateOf,labelOf,onSelect){
+  root.replaceChildren();let cursor=new Date();cursor.setDate(1);
+  const head=el('div','calendar-heading'),prev=el('button','button','‹'),next=el('button','button','›'),caption=el('strong','','');prev.type=next.type='button';
+  const grid=el('div','finance-calendar-grid');const dayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const draw=()=>{caption.textContent=cursor.toLocaleDateString('en-US',{month:'long',year:'numeric'});grid.replaceChildren();dayNames.forEach(d=>grid.append(el('div','calendar-day-name',d)));const first=new Date(cursor.getFullYear(),cursor.getMonth(),1),offset=first.getDay(),count=new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate();for(let i=0;i<offset;i++)grid.append(el('div','calendar-day empty-day',''));for(let n=1;n<=count;n++){const date=localDate(new Date(cursor.getFullYear(),cursor.getMonth(),n)),matches=items.filter(x=>dateOf(x)===date),day=el('button','calendar-day',String(n));day.type='button';if(matches.length)day.classList.add('has-events');day.append(el('small','',matches.length?matches.length+' item'+(matches.length===1?'':'s'):''));day.onclick=()=>{const detail=el('div','calendar-selection');detail.append(el('h3','',dateText(date)));detail.append(table(['Record','Details'],matches.map(x=>[labelOf(x),x.status||''])));const old=root.querySelector('.calendar-selection');old?.remove();root.append(detail)};grid.append(day)}};
+  prev.onclick=()=>{cursor.setMonth(cursor.getMonth()-1);draw()};next.onclick=()=>{cursor.setMonth(cursor.getMonth()+1);draw()};head.append(prev,caption,next);root.append(head,grid);draw()
+ }
  function finance(rows){
-  const root=$('finance-workspace-root');if(!root)return;root.replaceChildren();
-  const delivered=rows.filter(x=>x.status==='delivered'&&x.delivery?.appointment_date),groups=new Map();
-  delivered.forEach(x=>{const w=weekStart(x.delivery.appointment_date);if(!groups.has(w))groups.set(w,[]);groups.get(w).push(x)});
-  if(!groups.size){root.append(el('div','empty','No delivered loads with delivery dates were found.'));return}
-  [...groups.keys()].sort().reverse().forEach(w=>{const list=groups.get(w).sort((a,b)=>a.delivery.appointment_date.localeCompare(b.delivery.appointment_date)),end=plusDays(w,6),base=list.reduce((n,x)=>n+x.base,0),acc=list.reduce((n,x)=>n+x.access,0),d=el('details','card finance-week'),summary=el('summary','finance-week-summary');
-   summary.append(el('strong','',dateText(w)+' – '+dateText(end)),el('span','',list.length+' loads'),el('span','',money(base+acc)+' total'));d.append(summary);
-   d.append(table(['Delivery Date','PO','Lane','VS Market','Miles','RPM','Pay','Accessorial Payments','Total'],list.map(x=>[dateText(x.delivery.appointment_date),x.po_number||'—',[x.pickup?.city,x.pickup?.state].filter(Boolean).join(', ')+' → '+[x.delivery?.city,x.delivery?.state].filter(Boolean).join(', '),x.variance===null?'Market unavailable':(x.variance>=0?'+':'')+money(x.variance)+'/mi',x.miles.toLocaleString(),money(x.rpm)+'/mi',money(x.base),money(x.access),money(x.total)])));
-   d.append(el('p','finance-week-total','Base pay: '+money(base)+' · Accessorials: '+money(acc)+' · Total carrier pay: '+money(base+acc)));root.append(d);
-  });
+  const root=$('finance-workspace-root');if(!root)return;root.replaceChildren();addCarrierPicker(root);
+  const body=el('div','finance-view-body');root.append(body);
+  const draw=addViewToggle(root,'finance',mode=>{body.replaceChildren();const delivered=rows.filter(x=>x.status==='delivered'&&x.delivery?.appointment_date);
+   if(mode==='calendar'){calendar(body,delivered,x=>x.delivery?.appointment_date,x=>'PO '+(x.po_number||'—')+' · '+(x.broker_name||''));return}
+   const groups=new Map();delivered.forEach(x=>{const w=weekStart(x.delivery.appointment_date);if(!groups.has(w))groups.set(w,[]);groups.get(w).push(x)});
+   if(!groups.size){body.append(el('div','empty','No delivered loads with delivery dates were found.'));return}
+   [...groups.keys()].sort().reverse().forEach(w=>{const list=groups.get(w).sort((a,b)=>a.delivery.appointment_date.localeCompare(b.delivery.appointment_date)),end=plusDays(w,6),base=list.reduce((n,x)=>n+x.base,0),acc=list.reduce((n,x)=>n+x.access,0),d=el('details','card finance-week'),summary=el('summary','finance-week-summary');summary.append(el('strong','',dateText(w)+' – '+dateText(end)),el('span','',list.length+' loads'),el('span','',money(base+acc)+' total'));d.append(summary);d.append(table(['Delivery Date','PO','Lane','VS Market','Miles','RPM','Pay','Accessorial Payments','Total'],list.map(x=>[dateText(x.delivery.appointment_date),x.po_number||'—',[x.pickup?.city,x.pickup?.state].filter(Boolean).join(', ')+' → '+[x.delivery?.city,x.delivery?.state].filter(Boolean).join(', '),x.variance===null?'Market unavailable':(x.variance>=0?'+':'')+money(x.variance)+'/mi',x.miles.toLocaleString(),money(x.rpm)+'/mi',money(x.base),money(x.access),money(x.total)])));d.append(el('p','finance-week-total','Base pay: '+money(base)+' · Accessorials: '+money(acc)+' · Total carrier pay: '+money(base+acc)));body.append(d)});
+  });draw()
  }
  async function invoices(){
-  const root=$('dispatch-invoices-root');if(!root)return;root.replaceChildren(el('div','empty','Loading invoices…'));
-  let q=supabase.from('dispatch_invoices').select('*').order('created_at',{ascending:false});if(isCarrier)q=q.eq('carrier_user_id',user.id);
-  const {data,error}=await q;if(error){errorBox(root,'Invoices could not be loaded: '+error.message);return}root.replaceChildren();
-  if(!data?.length){root.append(el('div','empty','No dispatch invoices have been generated yet.'));return}
-  for(const inv of data){const d=el('details','card finance-week'),s=el('summary','finance-week-summary');s.append(el('strong','','Invoice #'+String(inv.invoice_number).padStart(6,'0')),el('span','',dateText(inv.week_start)+' – '+dateText(inv.week_end)),el('span','',money(inv.total_fee)+' due'));d.append(s);
-   const {data:lines,error:le}=await supabase.from('dispatch_invoice_lines').select('*').eq('invoice_id',inv.id).order('delivery_date');
-   if(le)d.append(el('div','empty','Invoice lines unavailable: '+le.message));else d.append(table(['Delivery Date','PO','PU State','DEL State','Revenue','Dispatch Fee','Total'],(lines||[]).map(x=>[dateText(x.delivery_date),x.po_number||'—',x.pickup_state||'—',x.delivery_state||'—',money(x.revenue),money(x.dispatch_fee),money(x.dispatch_fee)])));
-   d.append(el('p','finance-week-total','Fee rate: '+Number(inv.fee_percent).toFixed(2)+'% · Base revenue: '+money(inv.total_revenue)+' · Dispatch fee due: '+money(inv.total_fee)));root.append(d);
-  }
+  const root=$('dispatch-invoices-root');if(!root)return;root.replaceChildren();addCarrierPicker(root);
+  let q=supabase.from('dispatch_invoices').select('*').order('created_at',{ascending:false});if(isCarrier)q=q.eq('carrier_user_id',user.id);else if(selectedCarrierId)q=q.eq('carrier_user_id',selectedCarrierId);
+  const {data,error}=await q;if(error){root.append(el('div','empty','Invoices could not be loaded: '+error.message));return}invoiceRows=data||[];
+  const body=el('div','finance-view-body');root.append(body);
+  const draw=addViewToggle(root,'invoices',mode=>{body.replaceChildren();
+   if(mode==='calendar'){calendar(body,invoiceRows,x=>x.week_start,x=>'Invoice #'+String(x.invoice_number).padStart(6,'0')+' · '+money(x.total_fee));return}
+   if(!invoiceRows.length){body.append(el('div','empty','No dispatch invoices have been generated yet.'));return}
+   invoiceRows.forEach(inv=>{const d=el('details','card finance-week'),s=el('summary','finance-week-summary');s.append(el('strong','','Invoice #'+String(inv.invoice_number).padStart(6,'0')),el('span','',dateText(inv.week_start)+' – '+dateText(inv.week_end)),el('span','',money(inv.total_fee)+' due · '+(inv.status||'issued')));d.append(s);
+    const {data:lines,error:le}= {data:null,error:null}; // Loaded on demand below.
+    const lineBox=el('div','invoice-line-editor');d.append(lineBox);
+    const loadLines=async()=>{lineBox.replaceChildren(el('p','empty','Loading invoice lines…'));const result=await supabase.from('dispatch_invoice_lines').select('*').eq('invoice_id',inv.id).order('delivery_date');if(result.error){lineBox.replaceChildren(el('p','empty','Invoice lines unavailable: '+result.error.message));return}const current=result.data||[];lineBox.replaceChildren(table(['Delivery Date','PO','PU State','DEL State','Revenue','Dispatch Fee','Total'],current.map(x=>[dateText(x.delivery_date),x.po_number||'—',x.pickup_state||'—',x.delivery_state||'—',money(x.revenue),money(x.dispatch_fee),money(x.dispatch_fee)])));
+     if(canManage){const edit=el('button','button','Edit invoice'),del=el('button','button','Delete invoice'),actions=el('div','invoice-actions');edit.type=del.type='button';actions.append(edit,del);lineBox.append(actions);edit.onclick=()=>{const form=el('div','invoice-edit-form'),due=el('input'),status=el('select'),save=el('button','button primary','Save changes'),cancel=el('button','button','Cancel');due.type='date';due.value=inv.due_date||'';status.append(new Option('Issued','issued'),new Option('Paid','paid'),new Option('Void','void'));status.value=inv.status||'issued';form.append(el('label','','Due date'),due,el('label','','Status'),status);const inputs=[];current.forEach(line=>{const row=el('label','invoice-edit-line','PO '+(line.po_number||'—')+' · fee '+Number(line.fee_percent).toFixed(2)+'%');const amount=el('input');amount.type='number';amount.min='0';amount.step='.01';amount.value=line.revenue;row.append(amount);form.append(row);inputs.push({line,amount})});save.type=cancel.type='button';form.append(save,cancel);lineBox.append(form);cancel.onclick=()=>form.remove();save.onclick=async()=>{save.disabled=true;const p_lines=inputs.map(({line,amount})=>({id:line.id,revenue:Number(amount.value),fee_percent:Number(line.fee_percent)}));const {error}=await supabase.rpc('update_dispatch_invoice',{p_invoice_id:inv.id,p_due_date:due.value||null,p_status:status.value,p_lines});if(error){lineBox.append(el('p','empty','Could not save: '+error.message));save.disabled=false;return}await invoices()}}
+     del.onclick=async()=>{if(!confirm('Delete invoice #'+String(inv.invoice_number).padStart(6,'0')+'? Its invoice number will not be reused.'))return;del.disabled=true;const {error}=await supabase.rpc('delete_dispatch_invoice',{p_invoice_id:inv.id});if(error){lineBox.append(el('p','empty','Could not delete: '+error.message));del.disabled=false;return}await invoices()};
+    }
+   };loadLines()
+   });body.append(d)
+  });
+  });draw()
  }
  function lookup(rows){
-  const root=$('lookup-workspace-root');if(!root)return;const search=$('load-lookup-search'),status=$('load-lookup-status'),from=$('load-lookup-from'),to=$('load-lookup-to');
-  const draw=()=>{const term=search.value.trim().toLowerCase(),shown=rows.filter(x=>{if(status.value&&x.status!==status.value)return false;const dd=x.delivery?.appointment_date||'';if(from.value&&dd&&dd<from.value)return false;if(to.value&&dd&&dd>to.value)return false;const hay=[x.po_number,x.broker_name,x.broker_load_number,x.pickup?.city,x.pickup?.state,x.delivery?.city,x.delivery?.state].filter(Boolean).join(' ').toLowerCase();return !term||hay.includes(term)}).sort((a,b)=>(b.delivery?.appointment_date||b.pickup?.appointment_date||'').localeCompare(a.delivery?.appointment_date||a.pickup?.appointment_date||''));
-   root.querySelector('.load-board-table-wrap')?.remove();root.querySelector('.empty')?.remove();if(!shown.length)root.append(el('div','empty','No loads match these filters.'));
-   root.append(table(['Pickup Date','Delivery Date','PO','Lane','Broker','Status','Miles','RPM','Pay'],shown.map(x=>[dateText(x.pickup?.appointment_date),dateText(x.delivery?.appointment_date),x.po_number||'—',[x.pickup?.city,x.pickup?.state].filter(Boolean).join(', ')+' → '+[x.delivery?.city,x.delivery?.state].filter(Boolean).join(', '),x.broker_name||'—',String(x.status||'pending').replaceAll('_',' '),x.miles.toLocaleString(),money(x.rpm)+'/mi',money(x.total)])));
-  };[search,status,from,to].forEach(x=>x.addEventListener('input',draw));draw();
+  const root=$('lookup-workspace-root');if(!root)return;const search=$('load-lookup-search'),status=$('load-lookup-status'),from=$('load-lookup-from'),to=$('load-lookup-to');if(!search||!status||!from||!to)return;
+  const draw=()=>{const term=search.value.trim().toLowerCase(),shown=rows.filter(x=>{if(status.value&&x.status!==status.value)return false;const dd=x.delivery?.appointment_date||'';if(from.value&&dd&&dd<from.value)return false;if(to.value&&dd&&dd>to.value)return false;const hay=[x.po_number,x.broker_name,x.broker_load_number,x.pickup?.city,x.pickup?.state,x.delivery?.city,x.delivery?.state].filter(Boolean).join(' ').toLowerCase();return !term||hay.includes(term)}).sort((a,b)=>(b.delivery?.appointment_date||b.pickup?.appointment_date||'').localeCompare(a.delivery?.appointment_date||a.pickup?.appointment_date||''));root.querySelector('.load-board-table-wrap')?.remove();root.querySelector('.empty')?.remove();if(!shown.length)root.append(el('div','empty','No loads match these filters.'));root.append(table(['Pickup Date','Delivery Date','PO','Lane','Broker','Status','Miles','RPM','Pay'],shown.map(x=>[dateText(x.pickup?.appointment_date),dateText(x.delivery?.appointment_date),x.po_number||'—',[x.pickup?.city,x.pickup?.state].filter(Boolean).join(', ')+' → '+[x.delivery?.city,x.delivery?.state].filter(Boolean).join(', '),x.broker_name||'—',String(x.status||'pending').replaceAll('_',' '),x.miles.toLocaleString(),money(x.rpm)+'/mi',money(x.total)])))};[search,status,from,to].forEach(x=>x.addEventListener('input',draw));draw()
  }
- async function feeSetting(){
-  if(!isCarrier)return;const root=$('carrier-dispatch-fee-root');if(!root)return;
-  const {data,error}=await supabase.from('carrier_billing_settings').select('dispatch_fee_percent').eq('carrier_user_id',user.id).maybeSingle();
-  if(error){errorBox(root,'Agreed dispatch fee unavailable: '+error.message);return}
-  root.replaceChildren();
-  const line=el('p','dispatcher-fee','Agreed dispatch fee: '+Number(data?.dispatch_fee_percent??10).toFixed(2).replace(/\.?0+$/,'')+'%');
-  const note=el('p','empty','Your dispatcher manages this rate. Changes apply to future invoices only; existing invoices keep their original fee.');
-  root.append(line,note);
- }
- async function generator(){
-  if(!canGenerate)return;const root=$('dispatch-invoice-generator');if(!root)return;
-  const form=el('form','card invoice-generator'),h=el('h3','','Generate weekly dispatch invoice'),cl=el('label','','Carrier'),select=el('select');select.id='dispatch-invoice-carrier';
-  (carriers||[]).forEach(c=>{const o=el('option');o.value=c.user_id;o.textContent=c.business_name||c.user_id;select.append(o)});
-  const dl=el('label','','Choose any date in the invoice week'),date=el('input');date.type='date';date.required=true;date.value=new Date().toISOString().slice(0,10);
-  const preview=el('p',''),button=el('button','button primary','Generate Invoice'),msg=el('p','');button.type='submit';
-  const update=()=>{const start=weekStart(date.value);preview.textContent='Invoice week: '+dateText(start)+' – '+dateText(plusDays(start,6))};date.addEventListener('change',update);update();
-  form.append(h);if(!isCarrier)form.append(cl,select);form.append(dl,date,preview,button,msg);
-  form.addEventListener('submit',async e=>{e.preventDefault();button.disabled=true;msg.textContent='Generating invoice…';const start=weekStart(date.value),{data,error}=await supabase.rpc('generate_dispatch_invoice',{p_carrier_user_id:select.value,p_week_start:start});if(error)msg.textContent=error.message;else{const {data:invoice,error:readError}=await supabase.from('dispatch_invoices').select('invoice_number,total_fee').eq('id',data).single();msg.textContent=readError?'Invoice generated, but could not load its number: '+readError.message:'Invoice #'+String(invoice.invoice_number).padStart(6,'0')+' generated or already exists. Dispatch fee due: '+money(invoice.total_fee)}button.disabled=false;await invoices()});root.replaceChildren(form);
- }
- try{
-  if(carrierError)throw carrierError;const rows=await getRows();finance(rows);lookup(rows);await feeSetting();await generator();await invoices();
- }catch(e){['finance-workspace-root','lookup-workspace-root','dispatch-invoices-root','carrier-dispatch-fee-root'].forEach(id=>{const root=$(id);if(root)errorBox(root,'Could not load workspace: '+e.message)})}
+ async function feeSetting(){if(!isCarrier)return;const root=$('carrier-dispatch-fee-root');if(!root)return;const {data,error}=await supabase.from('carrier_billing_settings').select('dispatch_fee_percent').eq('carrier_user_id',user.id).maybeSingle();if(error){errorBox(root,'Agreed dispatch fee unavailable: '+error.message);return}root.replaceChildren(el('p','dispatcher-fee','Agreed dispatch fee: '+Number(data?.dispatch_fee_percent??10).toFixed(2).replace(/\.?0+$/,'')+'%'),el('p','empty','Your dispatcher manages this rate. Changes apply to future invoices only; existing invoices keep their original fee.'))}
+ async function generator(){if(!canManage)return;const root=$('dispatch-invoice-generator');if(!root)return;const form=el('form','card invoice-generator'),h=el('h3','','Generate weekly dispatch invoice'),cl=el('label','','Carrier'),select=el('select');select.id='dispatch-invoice-carrier';(carriers||[]).forEach(c=>{const o=el('option');o.value=c.user_id;o.textContent=c.business_name||c.user_id;select.append(o)});if(selectedCarrierId)select.value=selectedCarrierId;const dl=el('label','','Choose any date in the invoice week'),date=el('input');date.type='date';date.required=true;date.value=localDate(new Date());const preview=el('p',''),button=el('button','button primary','Generate Invoice'),msg=el('p','');button.type='submit';const update=()=>{const start=weekStart(date.value);preview.textContent='Invoice week: '+dateText(start)+' – '+dateText(plusDays(start,6))};date.addEventListener('change',update);select.addEventListener('change',()=>{selectedCarrierId=select.value});update();form.append(h,cl,select,dl,date,preview,button,msg);form.addEventListener('submit',async e=>{e.preventDefault();if(!select.value){msg.textContent='Choose a carrier first.';return}button.disabled=true;msg.textContent='Generating invoice…';const start=weekStart(date.value),{data,error}=await supabase.rpc('generate_dispatch_invoice',{p_carrier_user_id:select.value,p_week_start:start});if(error)msg.textContent=error.message;else{const {data:invoice,error:readError}=await supabase.from('dispatch_invoices').select('invoice_number,total_fee').eq('id',data).single();msg.textContent=readError?'Invoice generated, but could not load its number: '+readError.message:'Invoice #'+String(invoice.invoice_number).padStart(6,'0')+' generated or already exists. Dispatch fee due: '+money(invoice.total_fee);selectedCarrierId=select.value}button.disabled=false;await refresh()});root.replaceChildren(form)}
+ async function refresh(){try{allRows=await getRows();const rows=scopedRows();finance(rows);lookup(rows);await feeSetting();await generator();await invoices()}catch(e){['finance-workspace-root','lookup-workspace-root','dispatch-invoices-root','carrier-dispatch-fee-root'].forEach(id=>{const root=$(id);if(root)errorBox(root,'Could not load workspace: '+e.message)})}}
+ try{if(carrierError)throw carrierError;await refresh()}catch(e){['finance-workspace-root','lookup-workspace-root','dispatch-invoices-root'].forEach(id=>{const root=$(id);if(root)errorBox(root,'Could not initialize workspace: '+e.message)})}
 }
