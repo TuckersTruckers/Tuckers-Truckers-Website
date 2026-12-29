@@ -79,8 +79,8 @@ function mapRows(matrix) {
     notes:findColumn(headers,['notes','load notes']),
     status:findColumn(headers,['status','load status']),
     brokerPhone:findColumn(headers,['broker contact','broker phone','contact phone']),
-    accessorialType:findColumn(headers,['accessorial s','accessorial','accessorial type','additional charge type']),
-    accessorialPay:findColumn(headers,['pay','accessorial pay','additional pay','accessorial amount'],1)
+    accessorialType:findColumn(headers,['accessorials','accessorial s','accessorial','accessorial type','additional charge type']),
+    accessorialPay:findColumn(headers,['pay','accessorial pay','additional pay','accessorial amount','accessorial payment'],1)
   };
   const required=['po','pickupDate','pickupCity','pickupState','deliveryDate','deliveryCity','deliveryState','pay'];
   const missing=required.filter(k=>col[k]<0);
