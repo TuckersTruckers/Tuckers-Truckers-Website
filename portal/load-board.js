@@ -103,8 +103,14 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
 
   const carriers = fixedCarrierId ? [] : (canManage ? await loadCarriers() : []);
   async function loadCarriers(){
-    const q=supabase.from('carrier_profiles').select('user_id,business_name,company_name,mc_number').order('business_name');
-    const {data,error}=await q;
+    let q=supabase.from('carrier_profiles').select('user_id,business_name,company_name,mc_number');
+    if(role!=='platform_owner'){
+      const {data:assigned,error:assignmentError}=await supabase.from('dispatcher_carrier_assignments').select('carrier_user_id').eq('dispatcher_user_id',user.id);
+      if(assignmentError)throw assignmentError;
+      const ids=(assigned||[]).map(x=>x.carrier_user_id);
+      q=q.in('user_id',ids.length?ids:['00000000-0000-0000-0000-000000000000']);
+    }
+    const {data,error}=await q.order('business_name');
     if(error)throw error;
     return data||[];
   }
