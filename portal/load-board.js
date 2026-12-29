@@ -22,7 +22,7 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
   const notice = $('div','load-board-notice'); notice.hidden = true;
   const say = (msg,error=false) => { notice.textContent=msg; notice.className='load-board-notice'+(error?' error':''); notice.hidden=false; };
   const header = $('div','load-board-header');
-  const intro = $('div'); intro.append($('h2','',isDriver?'My Assigned Loads':'Load Board'),$('p','',isDriver?'Loads assigned to you. Broker pay and dispatch financials are not shown.':fixedCarrierId?'Loads assigned to this carrier.':'Manage loads across your authorized carriers.'));
+  const intro = $('div'); intro.append($('h2','',isDriver?'My Assigned Loads':'Load Board'),$('p','',isDriver?'Loads assigned to you. Broker pay and dispatch financials are not shown.':fixedCarrierId?'Loads assigned to this carrier.':'Choose a carrier to work within its load board, or view all authorized carriers.'));
   header.append(intro);
   const tools = $('div','load-board-tools');
   const search = $('input','load-board-search'); search.type='search'; search.placeholder='Search PO, broker, city, or load number';
@@ -31,7 +31,25 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
   [['table','Table'],['compact','Compact list'],['cards','Cards']].forEach(([v,t])=>viewSelect.append(new Option(t,v)));
   viewSelect.setAttribute('aria-label','Load display view');
   try { const savedView=localStorage.getItem('tt-load-board-view'); viewSelect.value=['table','compact','cards'].includes(savedView)?savedView:'table'; } catch (_) { viewSelect.value='table'; }
-  tools.append(search,filter,viewSelect);
+  let activeCarrierId=fixedCarrierId||'';
+  const boardCarrierSelect=$('select','load-board-filter');
+  boardCarrierSelect.setAttribute('aria-label','Carrier workspace');
+  boardCarrierSelect.append(new Option(fixedCarrierId?'Selected carrier':'All authorized carriers',''));
+  if(canManage&&!fixedCarrierId){
+    let carrierQuery=supabase.from('carrier_profiles').select('user_id,business_name,company_name,mc_number');
+    if(role!=='platform_owner'){
+      const {data:assigned,error:assignedError}=await supabase.from('dispatcher_carrier_assignments').select('carrier_user_id').eq('dispatcher_user_id',user.id);
+      if(assignedError)say(assignedError.message,true);
+      const ids=(assigned||[]).map(x=>x.carrier_user_id);
+      carrierQuery=carrierQuery.in('user_id',ids.length?ids:['00000000-0000-0000-0000-000000000000']);
+    }
+    const {data:available,error:availableError}=await carrierQuery.order('business_name');
+    if(availableError)say(availableError.message,true);
+    (available||[]).forEach(carrier=>boardCarrierSelect.append(new Option((carrier.business_name||carrier.company_name||'Carrier')+(carrier.mc_number?' · MC '+carrier.mc_number:''),carrier.user_id)));
+    boardCarrierSelect.value='';
+    boardCarrierSelect.addEventListener('change',()=>{activeCarrierId=boardCarrierSelect.value;refresh()});
+  }else{boardCarrierSelect.value=fixedCarrierId||'';boardCarrierSelect.disabled=true}
+  tools.append(boardCarrierSelect,search,filter,viewSelect);
   if(canManage){
     const headerActions=$('div','load-board-header-actions');
     headerActions.append(
@@ -85,8 +103,14 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
 
   const carriers = fixedCarrierId ? [] : (canManage ? await loadCarriers() : []);
   async function loadCarriers(){
-    const q=supabase.from('carrier_profiles').select('user_id,business_name,company_name,mc_number').order('business_name');
-    const {data,error}=await q;
+    let q=supabase.from('carrier_profiles').select('user_id,business_name,company_name,mc_number');
+    if(role!=='platform_owner'){
+      const {data:assigned,error:assignmentError}=await supabase.from('dispatcher_carrier_assignments').select('carrier_user_id').eq('dispatcher_user_id',user.id);
+      if(assignmentError)throw assignmentError;
+      const ids=(assigned||[]).map(x=>x.carrier_user_id);
+      q=q.in('user_id',ids.length?ids:['00000000-0000-0000-0000-000000000000']);
+    }
+    const {data,error}=await q.order('business_name');
     if(error)throw error;
     return data||[];
   }
@@ -223,7 +247,7 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
   async function refresh(){
     list.replaceChildren($('div','load-board-loading','Loading loads…'));
     let query=supabase.from('dispatch_loads').select('*').order('created_at',{ascending:false});
-    if(fixedCarrierId)query=query.eq('carrier_user_id',fixedCarrierId);
+    if(activeCarrierId)query=query.eq('carrier_user_id',activeCarrierId);
     const {data:loads,error}=await query;
     if(error){list.replaceChildren($('div','load-board-empty',error.message));return}
     const ids=(loads||[]).map(x=>x.id);
