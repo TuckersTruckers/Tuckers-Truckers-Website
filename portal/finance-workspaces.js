@@ -6,7 +6,8 @@ export async function initFinanceWorkspaces({supabase,user,role,carrierUserId=nu
  const cell=(tr,v,head=false)=>tr.append(el(head?'th':'td','',v??'—'));
  const errorBox=(root,msg)=>root.replaceChildren(el('div','empty',msg));
  const {data:carriers,error:carrierError}=isCarrier?{data:[{user_id:user.id,business_name:'My company'}],error:null}:await supabase.from('carrier_profiles').select('user_id,business_name,mc_number').order('business_name');
- const fixedCarrierId=carrierUserId||null;\n let selectedCarrierId=fixedCarrierId||(isCarrier?user.id:(carriers||[]).length===1?carriers[0].user_id:'');
+ const fixedCarrierId=carrierUserId||null;
+ let selectedCarrierId=fixedCarrierId||(isCarrier?user.id:(carriers||[]).length===1?carriers[0].user_id:'');
  let allRows=[],invoiceRows=[];
  function localDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
  function weekStart(v){const d=new Date(v+'T00:00:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return localDate(d)}
