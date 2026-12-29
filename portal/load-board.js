@@ -36,9 +36,14 @@ export async function initLoadBoard({supabase,user,role,root,carrierUserId=null}
   boardCarrierSelect.setAttribute('aria-label','Carrier workspace');
   boardCarrierSelect.append(new Option(fixedCarrierId?'Selected carrier':'All authorized carriers',''));
   if(canManage&&!fixedCarrierId){
-    const {data:assigned,error:assignedError}=await supabase.from('dispatcher_carrier_assignments').select('carrier_user_id').eq('dispatcher_user_id',user.id);
-    const ids=assignedError?[]:(assigned||[]).map(x=>x.carrier_user_id);
-    const {data:available,error:availableError}=await supabase.from('carrier_profiles').select('user_id,business_name,company_name,mc_number').in('user_id',ids.length?ids:['00000000-0000-0000-0000-000000000000']).order('business_name');
+    let carrierQuery=supabase.from('carrier_profiles').select('user_id,business_name,company_name,mc_number');
+    if(role!=='platform_owner'){
+      const {data:assigned,error:assignedError}=await supabase.from('dispatcher_carrier_assignments').select('carrier_user_id').eq('dispatcher_user_id',user.id);
+      if(assignedError)say(assignedError.message,true);
+      const ids=(assigned||[]).map(x=>x.carrier_user_id);
+      carrierQuery=carrierQuery.in('user_id',ids.length?ids:['00000000-0000-0000-0000-000000000000']);
+    }
+    const {data:available,error:availableError}=await carrierQuery.order('business_name');
     if(availableError)say(availableError.message,true);
     (available||[]).forEach(carrier=>boardCarrierSelect.append(new Option((carrier.business_name||carrier.company_name||'Carrier')+(carrier.mc_number?' · MC '+carrier.mc_number:''),carrier.user_id)));
     boardCarrierSelect.value='';
