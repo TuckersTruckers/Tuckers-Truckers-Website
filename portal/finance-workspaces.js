@@ -58,8 +58,9 @@ export async function initFinanceWorkspaces({supabase,user,role,carrierUserId=nu
      if(canManage){const edit=el('button','button','Edit invoice'),del=el('button','button','Delete invoice'),actions=el('div','invoice-actions');edit.type=del.type='button';actions.append(edit,del);lineBox.append(actions);edit.onclick=()=>{const form=el('div','invoice-edit-form'),due=el('input'),status=el('select'),save=el('button','button primary','Save changes'),cancel=el('button','button','Cancel');due.type='date';due.value=inv.due_date||'';status.append(new Option('Issued','issued'),new Option('Paid','paid'),new Option('Void','void'));status.value=inv.status||'issued';form.append(el('label','','Due date'),due,el('label','','Status'),status);const inputs=[];current.forEach(line=>{const row=el('label','invoice-edit-line','PO '+(line.po_number||'—')+' · fee '+Number(line.fee_percent).toFixed(2)+'%');const amount=el('input');amount.type='number';amount.min='0';amount.step='.01';amount.value=line.revenue;row.append(amount);form.append(row);inputs.push({line,amount})});save.type=cancel.type='button';form.append(save,cancel);lineBox.append(form);cancel.onclick=()=>form.remove();save.onclick=async()=>{save.disabled=true;const p_lines=inputs.map(({line,amount})=>({id:line.id,revenue:Number(amount.value),fee_percent:Number(line.fee_percent)}));const {error}=await supabase.rpc('update_dispatch_invoice',{p_invoice_id:inv.id,p_due_date:due.value||null,p_status:status.value,p_lines});if(error){lineBox.append(el('p','empty','Could not save: '+error.message));save.disabled=false;return}await invoices()}}
      del.onclick=async()=>{if(!confirm('Delete invoice #'+String(inv.invoice_number).padStart(6,'0')+'? Its invoice number will not be reused.'))return;del.disabled=true;const {error}=await supabase.rpc('delete_dispatch_invoice',{p_invoice_id:inv.id});if(error){lineBox.append(el('p','empty','Could not delete: '+error.message));del.disabled=false;return}await invoices()};
     }
-   };loadLines()
-   });body.append(d)
+   };
+   loadLines();
+   body.append(d);
   });
   });draw()
  }
